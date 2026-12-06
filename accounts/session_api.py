@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from academics.models import Course, ImportantFile, Olympiad, Session
 from notices.models import Notice, TeacherNotice
 from olympiad.staff import capabilities
+from .models import Profile, Teacher
 
 
 def session_data(request):
@@ -36,6 +37,8 @@ def session_data(request):
                                             (Olympiad, "staff_olympiads", "مدیریت المپیادها"),
                                             (Session, "staff_sessions", "مدیریت جلسات"),
                                             (ImportantFile, "staff_important_files", "مدیریت فایل‌های مهم"),
+                                            (Profile, "staff_profiles", "پرونده‌های دانش‌پژوهان"),
+                                            (Teacher, "staff_teachers", "پرونده‌های اساتید"),
                                             (Notice, "staff_notices", "انتشار اطلاعیه‌های دانش‌پژوهان"),
                                             (TeacherNotice, "staff_teacher_notices", "انتشار اطلاعیه‌های اساتید")]:
                     rights = capabilities(user, model)

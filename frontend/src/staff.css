@@ -15,3 +15,8 @@
 .notice-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .staff-card .material-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 .material-fields input[type=file] { max-width: 100%; }
+.record-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; }
+.record-fields > div { min-width: 0; }
+.record-fields label { margin-top: 0; }
+.record-fields dd { margin: 0; overflow-wrap: anywhere; }
+.record-fields dt { color: #465e65; }

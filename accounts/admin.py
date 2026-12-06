@@ -1,7 +1,9 @@
 from django.contrib import admin, messages
 from .models import Profile, Teacher
+from .record_identity import clean_identifier, resolve_membership
 from django import forms
 from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
 import pandas as pd
 from django.template.response import TemplateResponse
 from django.shortcuts import redirect
@@ -27,44 +29,38 @@ class StaffUserFilter(admin.SimpleListFilter):
         return queryset
 
 # Register your models here.
-class profileAdminForm(forms.ModelForm):
-    class Meta:
-        model = Profile
-        fields = "__all__"
-
+class LinkedRecordForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.fields[self.identifier_field].disabled = True
 
-        # 🔑 make user NOT required in admin
-        if "user" in self.fields:
-            self.fields["user"].required = False
+    def clean(self):
+        data = super().clean()
+        if self.errors:
+            return data
+        identifier = data[self.identifier_field]
+        if not self.instance.pk:
+            try:
+                identifier = clean_identifier(identifier, self.identifier_length)
+            except ValidationError as exc:
+                self.add_error(self.identifier_field, exc)
+                return data
+        scope = {field: data[field] for field in self.membership_fields}
+        self.instance.user = resolve_membership(self._meta.model, self.instance, self.identifier_field,
+                                                identifier, scope)
+        return data
 
-    def clean_national_code(self):
-        code = (self.cleaned_data.get("national_code") or "").strip()
-        if not code:
-            raise forms.ValidationError("کد ملی الزامی است.")
-        if (not code.isdigit()) or len(code) != 10:
-            raise forms.ValidationError("کد ملی باید ۱۰ رقم و فقط عدد باشد.")
-        return code
-    
-    def save(self, commit=True):
-        profile = super().save(commit=False)
 
-        code = (profile.national_code or "").strip()
-            
-        user = User.objects.filter(username=code).first()
+class profileAdminForm(LinkedRecordForm):
+    identifier_field = "national_code"
+    identifier_length = 10
+    membership_fields = ("course", "olympiad")
 
-        if not user:
-            user = User(username=code, is_active=True)
-            user.set_password(code)
-            user.save()
-    
-        profile.user = user
+    class Meta:
+        model = Profile
+        exclude = ("user",)
 
-        if commit:
-            profile.save()
-            self.save_m2m()
-        return profile
 
 @admin.register(Profile)
 class profileAdmin(admin.ModelAdmin):
@@ -83,6 +79,8 @@ class profileAdmin(admin.ModelAdmin):
         return custom_urls + urls
     
     def upload_excel(self, request):
+        if not (self.has_add_permission(request) and request.user.has_perm("auth.add_user")):
+            raise PermissionDenied
         if request.method == "POST":
             form = ExcelUploadForm(request.POST or None, request.FILES or None)
 
@@ -226,67 +224,21 @@ class profileAdmin(admin.ModelAdmin):
         }
         return TemplateResponse(request, 'admin/upload_excel.html', context)
 
-    # ✅ hide user field on CREATE only
-    def get_fields(self, request, obj=None):
-        fields = list(super().get_fields(request, obj))
-        if obj is None and "user" in fields:
-            fields.remove("user")
-        return fields
-
-class teacherAdminForm(forms.ModelForm):
-    mobile_number = forms.CharField(label="شماره موبایل", max_length=11, required=True)
+class teacherAdminForm(LinkedRecordForm):
+    identifier_field = "mobile_number"
+    identifier_length = 11
+    membership_fields = ("olympiad",)
+    mobile_number = forms.CharField(label="شماره موبایل", required=True)
 
     class Meta:
         model = Teacher
-        fields = "__all__"
+        exclude = ("user",)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.initial["mobile_number"] = self.instance.user.username
 
-        # 🔑 make user NOT required in admin
-        if "user" in self.fields:
-            self.fields["user"].required = False
-
-        # if editing and user exists, prefill mobile from username (optional)
-        if self.instance.pk and getattr(self.instance, "user_id", None):
-            if self.instance.user and self.instance.user.username:
-                self.fields["mobile_number"].initial = self.instance.user.username
-
-    def clean_mobile_number(self):
-        m = (self.cleaned_data.get("mobile_number") or "").strip()
-        # simple Iran format: 11 digits and numeric
-        if (not m.isdigit()) or len(m) != 11:
-            raise forms.ValidationError("شماره موبایل باید ۱۱ رقم و فقط عدد باشد.")
-        return m
-    
-    def save(self, commit=True):
-        teacher = super().save(commit=False)
-        mobile = self.cleaned_data["mobile_number"]
-            
-        if not getattr(teacher, "user_id", None):
-            user = User.objects.filter(username=mobile).first()
-            if not user:
-                user = User(
-                    username=mobile,
-                    first_name=getattr(teacher, "first_name", "") or "",
-                    last_name=getattr(teacher, "last_name", "") or "",
-                    is_active=True,
-                )
-                user.set_password(mobile)  # password = mobile (hashed)
-                user.save()
-            teacher.user = user
-        else:
-            # OPTIONAL: if you want to update username/password when mobile changes
-            user = teacher.user
-            if user.username != mobile:
-                user.username = mobile
-                user.set_password(mobile)
-                user.save()
-
-        if commit:
-            teacher.save()
-            self.save_m2m()
-        return teacher
 
 @admin.register(Teacher)
 class teacherAdmin(admin.ModelAdmin):
@@ -294,23 +246,3 @@ class teacherAdmin(admin.ModelAdmin):
     list_display = ("name", "olympiad", )
     list_filter = ("olympiad", )
     search_fields = ("user__username", "name")
-
-    # def get_search_results(self, request, queryset, search_term):
-
-    #     queryset, use_distinct = super().get_search_results(
-    #         request, queryset, search_term
-    #     )
-
-    #     olympiad_id = request.GET.get("olympiad")
-
-    #     if olympiad_id:
-    #         queryset = queryset.filter(olympiad_id=olympiad_id)
-
-    #     return queryset, use_distinct
-
-    # ✅ hide user field on CREATE only
-    def get_fields(self, request, obj=None):
-        fields = list(super().get_fields(request, obj))
-        if obj is None and "user" in fields:
-            fields.remove("user")
-        return fields

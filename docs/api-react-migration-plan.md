@@ -29,7 +29,7 @@ Staff can also publish, retarget, and remove student and teacher notices through
 
 Staff can manage sessions and important files in React. The API checks model permissions and ordering within each course and olympiad, filters teacher choices by olympiad, and records the staff actor. Multipart upload tests cover same-name replacements, a failure partway through a two-file upload, and database rollback.
 
-The remaining workflows are teacher and student records and Excel import. Account provisioning still depends on the activation and verified delivery decision below.
+Staff can manage student profiles and teacher assignments in React. The single-record API and Django admin forms link each new record to an existing login by national code or teacher mobile number. Membership edits and deletions preserve the linked account. Excel import is the remaining Phase 5 workflow. New-account provisioning and invitation delivery remain a separate release decision.
 
 ## PostgreSQL and Docker release milestones
 
