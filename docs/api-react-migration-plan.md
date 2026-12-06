@@ -25,7 +25,9 @@ Proposed against `main` at `82e14f1`. The target is a Persian, right-to-left Rea
 
 The first workflow covers course and olympiad setup. Staff can search, create, edit, and delete records in React under their existing model permissions. Course setup supports semester filtering and same-semester support-course selection. Django records successful writes in its admin history.
 
-The remaining workflows are notice publishing, sessions and file uploads, teacher and student records, and Excel import. Account provisioning still depends on the activation and verified delivery decision below.
+Staff can also publish, retarget, and remove student and teacher notices through React. Each feed uses its own model permissions. Staff can search notices and filter by audience and group. Both reader feeds reflect saved changes immediately.
+
+The remaining workflows are sessions and file uploads, teacher and student records, and Excel import. Account provisioning still depends on the activation and verified delivery decision below.
 
 ## PostgreSQL and Docker release milestones
 

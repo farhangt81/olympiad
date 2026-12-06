@@ -14,7 +14,8 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from academics.models import Course, Olympiad
-from academics.staff_catalog import capabilities
+from notices.models import Notice, TeacherNotice
+from olympiad.staff import capabilities
 
 
 def session_data(request):
@@ -32,7 +33,9 @@ def session_data(request):
         if user.is_staff:
             if settings.REACT_PORTAL_ENABLED:
                 for model, route, label in [(Course, "staff_courses", "مدیریت کلاس‌ها"),
-                                            (Olympiad, "staff_olympiads", "مدیریت المپیادها")]:
+                                            (Olympiad, "staff_olympiads", "مدیریت المپیادها"),
+                                            (Notice, "staff_notices", "انتشار اطلاعیه‌های دانش‌پژوهان"),
+                                            (TeacherNotice, "staff_teacher_notices", "انتشار اطلاعیه‌های اساتید")]:
                     rights = capabilities(user, model)
                     if rights["view"] or rights["add"]:
                         links.append((route, label))

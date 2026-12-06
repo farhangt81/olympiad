@@ -1,42 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import "./staff.css";
+import { Pager, readError, useStaffData, type Page, type Errors } from "./staffApi";
 
 type Config = {
   course: boolean; url: string; csrf: string;
   permissions: { view: boolean; add: boolean; change: boolean; delete: boolean };
 };
 type Row = { id: number; name: string; semester?: number; support_course?: number | null; support_name?: string | null };
-type Page = { count: number; results: Row[]; next: string | null; previous: string | null };
-type Errors = Record<string, string | string[]>;
 const numbers = new Intl.NumberFormat("fa-IR", { useGrouping: false });
-
-async function readError(response: Response): Promise<Errors> {
-  if (response.status === 403) return { detail: "دسترسی یا نشست شما تغییر کرده است. صفحه را دوباره باز کنید." };
-  const error = await response.json().catch(() => null);
-  return error && typeof error === "object" ? error : { detail: "درخواست انجام نشد." };
-}
-
-function useCatalogList(url: string | null, revision = 0) {
-  const [page, setPage] = useState<Page | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    const controller = new AbortController();
-    setPage(null);
-    setError("");
-    if (url) {
-      (async () => {
-        const response = await fetch(url, { signal: controller.signal, cache: "no-store" });
-        if (!response.ok) throw new Error(Object.values(await readError(response)).flat().join(" "));
-        const result = await response.json();
-        if (!controller.signal.aborted) setPage(result);
-      })().catch(error => {
-        if (!controller.signal.aborted) setError(error instanceof TypeError ? "ارتباط با سامانه برقرار نشد." : error.message);
-      });
-    }
-    return () => controller.abort();
-  }, [url, revision]);
-  return { page, error };
-}
 
 function SupportPicker({ config, semester, row, selected, onChange }: {
   config: Config; semester: string; row: Row | null; selected: number | null; onChange: (id: number | null) => void;
@@ -44,7 +15,7 @@ function SupportPicker({ config, semester, row, selected, onChange }: {
   const [query, setQuery] = useState("");
   const [pageNumber, setPageNumber] = useState(1);
   const params = new URLSearchParams({ semester, search: query, page: String(pageNumber) });
-  const { page, error } = useCatalogList(semester && config.permissions.view ? config.url + "?" + params : null);
+  const { data: page, error } = useStaffData<Page<Row>>(semester && config.permissions.view ? config.url + "?" + params : null);
   const options = page?.results.filter(item => item.id !== row?.id) ?? [];
   const [chosenLabel, setChosenLabel] = useState(row?.support_name || "");
   return <fieldset><legend>کلاس رفع اشکال</legend>
@@ -62,15 +33,6 @@ function SupportPicker({ config, semester, row, selected, onChange }: {
     {error && <p role="alert">{error}</p>}
     {page && <Pager page={page} number={pageNumber} move={setPageNumber} />}
   </fieldset>;
-}
-
-function Pager({ page, number, move }: { page: Page; number: number; move: (n: number) => void }) {
-  if (!page.next && !page.previous) return null;
-  return <div className="staff-actions">
-    <button type="button" className="secondary" disabled={!page.previous} onClick={() => move(number - 1)}>قبل</button>
-    <span>صفحهٔ {numbers.format(number)}</span>
-    <button type="button" className="secondary" disabled={!page.next} onClick={() => move(number + 1)}>بعد</button>
-  </div>;
 }
 
 const fields: Record<string, string> = { name: "نام", semester: "دوره", support_course: "کلاس رفع اشکال" };
@@ -123,7 +85,7 @@ export default function StaffCatalog({ config }: { config: Config }) {
   const [editor, setEditor] = useState<Row | null | undefined>(undefined);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const { page, error } = useCatalogList(rights.view ? config.url + "?page=" + pageNumber + "&" + query : null, revision);
+  const { data: page, error } = useStaffData<Page<Row>>(rights.view ? config.url + "?page=" + pageNumber + "&" + query : null, revision);
   const heading = useRef<HTMLHeadingElement>(null);
   const unit = config.course ? "کلاس" : "المپیاد";
   function finish(text: string) {
