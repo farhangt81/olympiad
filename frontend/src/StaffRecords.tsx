@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Pager, readError, useStaffData, type Errors, type Page } from "./staffApi";
+import ProfileImport from "./ProfileImport";
 import "./staff.css";
 
 type Config = { teacher: boolean; url: string; csrf: string; permissions: Record<"view" | "add" | "change" | "delete", boolean> };
@@ -96,6 +97,7 @@ function RecordDetail({config, choices, id, editing, close}: {
 }
 
 export default function StaffRecords({config}: {config: Config}) {
+  const [importing, setImporting] = useState(false);
   const [panel, setPanel] = useState<{id: number | null; editing: boolean} | null>(null);
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState("");
@@ -106,7 +108,7 @@ export default function StaffRecords({config}: {config: Config}) {
   const rights = config.permissions;
   const title = config.teacher ? "پرونده‌های اساتید" : "پرونده‌های دانش‌پژوهان";
   const {data: choices, error: choiceError} = useStaffData<Choices>(config.url + "choices/", retry);
-  const {data, error} = useStaffData<Page<Row>>(rights.view && !panel ? config.url + "?page=" + page + "&" + query : null, revision);
+  const {data, error} = useStaffData<Page<Row>>(rights.view && !panel && !importing ? config.url + "?page=" + page + "&" + query : null, revision);
   const filters = new URLSearchParams(query);
   function refresh(text: string) { setMessage(text); setPage(1); setRevision(n => n + 1); }
   function close(saved: boolean) { setPanel(null); if (saved) refresh("پرونده ذخیره شد."); }
@@ -125,9 +127,16 @@ export default function StaffRecords({config}: {config: Config}) {
     <header><a href="/">میز کار</a><h1>{title}</h1></header>
     <p role="status">{message}</p>
     {choiceError && <p role="alert">{choiceError} <button onClick={() => setRetry(n => n + 1)}>تلاش مجدد</button></p>}
-    {panel && choices ? panel.id === null ? <RecordForm config={config} choices={choices} row={null} close={close} />
+    {importing ? <ProfileImport url={config.url + "import/"} csrf={config.csrf} close={() => {
+      setImporting(false); refresh("");
+    }} /> : panel && choices ? panel.id === null ? <RecordForm config={config} choices={choices} row={null} close={close} />
       : <RecordDetail config={config} choices={choices} id={panel.id} editing={panel.editing} close={close} /> : <>
-      {rights.add && <button disabled={!choices} onClick={() => open(null, true)}>افزودن پرونده</button>}
+      <div className="staff-actions">
+        {!config.teacher && rights.add && rights.change && <button className="secondary" onClick={() => {
+          setMessage(""); setImporting(true);
+        }}>ورود از اکسل</button>}
+        {rights.add && <button disabled={!choices} onClick={() => open(null, true)}>افزودن پرونده</button>}
+      </div>
       {rights.view && <>
         <form className="staff-search" onSubmit={event => {
           event.preventDefault();

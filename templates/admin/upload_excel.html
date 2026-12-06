@@ -71,6 +71,12 @@
             </div>
         </fieldset>
 
+        {% if problems %}
+            <ul class="errorlist">
+            {% for issue in problems %}<li>ردیف {{ issue.row }} — {{ issue.message }}</li>{% endfor %}
+            </ul>
+        {% endif %}
+        <p><a href="{% url 'staff-profile-import' %}">دریافت الگوی اکسل</a></p>
         <div class="submit-row">
             <input type="submit"
                    value="آپلود و پردازش"

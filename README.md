@@ -42,7 +42,17 @@ Staff can manage courses at `/staff/courses/` and olympiads at `/staff/olympiads
 
 Staff manage student profiles at `/staff/profiles/` and teacher assignments at `/staff/teachers/`. The API collections are `/api/v1/staff/profiles/` and `/api/v1/staff/teachers/`. To create a profile, POST the existing account’s ten-digit `national_code` and `course`. To create a teacher assignment, POST the existing account’s eleven-digit `mobile_number` and the teacher’s `name`. Send identifiers as strings to preserve leading zeros. Each record can specify an `olympiad`. A login can have multiple course or olympiad memberships. Editing and deleting records preserve the linked login and its password.
 
-Both collections support `search`, `page`, and `olympiad` (use `none` for general memberships). Student profiles also support `course`, `grade`, and `gender`. Course and olympiad choices are available at `choices/`. Contact and school details are available on the individual profile. The separate classic Excel import requires both the add-profile and add-user permissions because it can provision accounts.
+Both collections support `search`, `page`, and `olympiad` (use `none` for general memberships). Student profiles also support `course`, `grade`, and `gender`. Course and olympiad choices are available at `choices/`. Contact and school details are available on the individual profile.
+
+### Student profile Excel import
+
+Open `/staff/profiles/`, choose **ورود از اکسل**, and download the workbook template. Staff need both `accounts.add_profile` and `accounts.change_profile`. The classic import uses the same permissions and rules.
+
+Fill in the first worksheet. The required headers are **کد ملی**, **دوره**, **سال**, and **المپیاد**. The national code must match an existing username. The course name and year identify the course and semester. Leave the olympiad cell blank for a general enrollment. Use text cells for identifiers and phone numbers to preserve leading zeros. Numeric identifiers are left-padded to ten digits, and numeric phone numbers to eleven.
+
+The importer creates missing enrollments and updates matching profiles. Blank optional cells preserve stored values. A repeated enrollment in the workbook, an ambiguous database match, or another invalid row rejects the whole upload and reports the Excel row number. Correct the workbook and submit it again.
+
+For API clients, GET `/api/v1/staff/profiles/import/` downloads the template. POST to the same URL with the session CSRF token and a multipart field named `file`. Success returns `created`, `updated`, and `unchanged` counts. A validation failure returns HTTP 400 with `detail` and an `errors` array. The synchronous importer accepts .xlsx workbooks up to 8 MiB, 48 MiB uncompressed, and 5,000 data rows.
 
 Staff publish student notices at `/staff/notices/` and teacher notices at `/staff/teacher/notices/`. Their API collections are `/api/v1/staff/notices/` and `/api/v1/staff/teacher/notices/`. Post notice text, an optional HTTP(S) link, and an explicit audience. For example, `{"text":"زمان کلاس تغییر کرد","audience":{"type":"individual","recipient":"0000000001"}}` addresses one student. Use a ten-digit national code for a student or an eleven-digit mobile number for a teacher. Send identifiers as strings to preserve leading zeros.
 

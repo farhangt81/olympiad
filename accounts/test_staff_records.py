@@ -103,11 +103,11 @@ class StaffRecordTests(TestCase):
         self.assertEqual(Profile.objects.get(pk=second.data["id"]).course_id, other_course.pk)
         self.assertIsNone(Profile.objects.get(pk=second.data["id"]).school)
 
-    def test_classic_import_requires_both_account_and_profile_creation_permissions(self):
+    def test_classic_import_requires_profile_add_and_change(self):
         self.grant("add_profile")
         url = reverse("admin:profile_upload_excel")
         self.assertEqual(self.client.get(url).status_code, 403)
-        self.staff.user_permissions.add(Permission.objects.get(content_type__app_label="auth", codename="add_user"))
+        self.grant("change_profile")
         self.assertEqual(self.client.get(url).status_code, 200)
 
     @override_settings(REACT_PORTAL_ENABLED=True)

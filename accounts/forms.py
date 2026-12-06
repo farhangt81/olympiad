@@ -7,7 +7,6 @@ class LoginForm(AuthenticationForm):
         self.fields['username'].label = 'نام کاربری'
         self.fields['username'].help_text = 'برای ورود دانش آموزان نام کاربری همان کد ملی هست.'
         self.fields['password'].label = 'رمز عبور'
-        self.fields['password'].help_text = 'برای ورود دانش آموزان رمز عبور همان کد ملی هست.'
 
         self.fields['username'].widget = forms.TextInput(attrs={
             'class': 'form-control'
@@ -17,4 +16,5 @@ class LoginForm(AuthenticationForm):
         })
 
 class ExcelUploadForm(forms.Form):
-    file = forms.FileField(label="فایل اکسل", help_text="اکسل باید این ستون ها را داشته باشد: نام٬ نام خانوادگی٬ المپیاد٬ دوره٬ پایه‌٬ رشته تحصیلی‌٬ جنسیت٬ کد ملی٬ شماره موبایل٬ موبایل اولیا٬ استان٬ شهر٬ نام مدرسه٬ نوع مدرسه٬ سال٬ جیمیل.")
+    file = forms.FileField(label="فایل اکسل", widget=forms.ClearableFileInput(attrs={"accept": ".xlsx"}),
+                           help_text="ستون‌های الزامی: کد ملی، دوره، سال و المپیاد. المپیاد خالی یعنی عضویت عمومی.")

@@ -29,7 +29,9 @@ Staff can also publish, retarget, and remove student and teacher notices through
 
 Staff can manage sessions and important files in React. The API checks model permissions and ordering within each course and olympiad, filters teacher choices by olympiad, and records the staff actor. Multipart upload tests cover same-name replacements, a failure partway through a two-file upload, and database rollback.
 
-Staff can manage student profiles and teacher assignments in React. The single-record API and Django admin forms link each new record to an existing login by national code or teacher mobile number. Membership edits and deletions preserve the linked account. Excel import is the remaining Phase 5 workflow. New-account provisioning and invitation delivery remain a separate release decision.
+Staff can manage student profiles and teacher assignments in React. The single-record API and Django admin forms link each new record to an existing login by national code or teacher mobile number. Membership edits and deletions preserve the linked account.
+
+Phase 5 is implemented locally. The React and classic Excel imports use one transaction per workbook. They match student enrollments by existing login, course (name and semester), and olympiad. The importer reports ambiguous existing enrollments and invalid rows, preserves blank optional fields during updates, and records the staff actor on each change. Retrying an identical successful workbook produces an unchanged count. Production rollout remains separate.
 
 ## PostgreSQL and Docker release milestones
 
@@ -53,7 +55,7 @@ Start these milestones after the Phase 1 baseline. Rehearse the database change 
 
 ## Release decisions
 
-**Account activation before Phase 5.** Replace identifier-based initial passwords in the staff create and spreadsheet import paths with unusable passwords and a single-use, time-limited invitation. Agree on a verified delivery channel with the school. Give staff an identity-verified recovery path for students or teachers without access to that channel. For existing accounts using the old provisioning policy, stage resets by cohort and confirm recovery works before enforcing a password change. Verify token expiry, reuse prevention, and password selection before rolling out the new provisioning screens.
+**Future account activation.** Phase 5 uses existing logins for both individual records and spreadsheet import. Before adding account provisioning, agree on a verified delivery channel with the school, start new accounts with unusable passwords, and test single-use, expiring invitations and identity-verified recovery. For accounts created under the old provisioning policy, stage resets by cohort and confirm recovery works before enforcing a password change.
 
 1. **Notice audiences.** For both feeds, a non-broadcast notice with a named recipient is visible only to that recipient. Course and olympiad targets apply when the recipient field is empty. Regression tests cover both the recipient and other members of the selected group.
 2. **Course entitlements and imports.** Validate camp mappings and enrollment uniqueness against aggregate counts and duplicate reports before introducing constraints or backfills. Preserve existing records while staff resolve ambiguous matches.

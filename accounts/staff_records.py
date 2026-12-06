@@ -1,11 +1,14 @@
 from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.parsers import MultiPartParser
+from rest_framework.permissions import BasePermission
 
 from academics.models import Course, Olympiad
 from olympiad.staff import StaffChoicePermission, StaffSerializer, StaffViewSet
 from .record_identity import clean_identifier, resolve_membership
 from .models import Profile, Teacher
+from .profile_import import ImportProblem, can_import, import_profiles, workbook_template
 
 
 class IdentifierField(serializers.CharField):
@@ -95,11 +98,27 @@ class StaffRecords(StaffViewSet):
         return Response(result)
 
 
+class ProfileImportPermission(BasePermission):
+    def has_permission(self, request, view):
+        return can_import(request.user)
+
+
 class StaffProfiles(StaffRecords):
     queryset = Profile.objects.order_by("last_name", "first_name", "pk")
     serializer_class = ProfileSerializer
     filters = ("course", "olympiad", "gender", "grade")
     search_fields = ("national_code", "first_name", "last_name", "mobile_number", "parent_mobile_number", "user__username")
+
+    @action(detail=False, methods=["get", "post"], url_path="import", url_name="import",
+            permission_classes=[ProfileImportPermission], parser_classes=[MultiPartParser])
+    def import_excel(self, request):
+        if request.method == "GET":
+            return workbook_template()
+        try:
+            totals = import_profiles(request.FILES.get("file"), request.user)
+        except ImportProblem as exc:
+            return Response({"detail": exc.detail, "errors": exc.errors}, status=exc.status)
+        return Response(totals)
 
     def get_serializer_class(self):
         return ProfileListSerializer if self.action == "list" else ProfileSerializer
