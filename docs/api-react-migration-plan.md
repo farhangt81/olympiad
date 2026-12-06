@@ -21,6 +21,12 @@ Proposed against `main` at `82e14f1`. The target is a Persian, right-to-left Rea
 | 6. Staff scheduling | Replace the calendar editor in `notices/admin.py`. Implement series creation, course colors, edit or cancel one occurrence, move a class, edit following occurrences, edit all, and delete a series. Preserve the existing behavior for removing a move and restoring the original date. | Each action appears correctly on the student calendar. Multi-record writes are atomic, repeated submissions cannot duplicate a move or split, and conflicting edits produce a recoverable error. Creation and change records identify the staff actor. |
 | 7. Cut over and retire legacy screens | Package Vite assets with Django static files. Preserve existing bookmarks, calendar query parameters, and login return URLs. Switch authenticated routes by workflow after staging sign-off. Remove superseded templates, custom admin pages, and duplicate logic after verifying remaining references. | Run role-based browser journeys on mobile and desktop, verify production-style asset loading and direct links, and rehearse switching a workflow back to its legacy view with the same database. |
 
+### Phase 5 progress
+
+The first workflow covers course and olympiad setup. Staff can search, create, edit, and delete records in React under their existing model permissions. Course setup supports semester filtering and same-semester support-course selection. Django records successful writes in its admin history.
+
+The remaining workflows are notice publishing, sessions and file uploads, teacher and student records, and Excel import. Account provisioning still depends on the activation and verified delivery decision below.
+
 ## PostgreSQL and Docker release milestones
 
 Start these milestones after the Phase 1 baseline. Rehearse the database change with the legacy UI first so its results can be checked independently of the React rollout. Production cutover and deployment are separate release operations.

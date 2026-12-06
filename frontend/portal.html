@@ -8,6 +8,7 @@
 </head>
 <body>
   {% if calendar_window %}{{ calendar_window|json_script:"calendar-window" }}{% endif %}
+  {% if catalog %}{{ catalog|json_script:"staff-catalog" }}{% endif %}
   <main id="root" data-screen="{{ content_screen }}" data-next="{{ next|default:'' }}">
     {% if calendar_window %}
     <a href="{% url 'classic_calendar' %}?{{ request.GET.urlencode }}">نمای سادهٔ تقویم</a>

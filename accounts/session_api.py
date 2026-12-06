@@ -1,4 +1,5 @@
 from django.contrib.auth import login, logout
+from django.conf import settings
 from django.contrib.auth.forms import AuthenticationForm
 from django.middleware.csrf import get_token
 from django.urls import reverse
@@ -12,6 +13,8 @@ from rest_framework.permissions import AllowAny
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from academics.models import Course, Olympiad
+from academics.staff_catalog import capabilities
 
 
 def session_data(request):
@@ -27,6 +30,12 @@ def session_data(request):
                 ("sessions", "جلسات و منابع آموزشی"),
             ])
         if user.is_staff:
+            if settings.REACT_PORTAL_ENABLED:
+                for model, route, label in [(Course, "staff_courses", "مدیریت کلاس‌ها"),
+                                            (Olympiad, "staff_olympiads", "مدیریت المپیادها")]:
+                    rights = capabilities(user, model)
+                    if rights["view"] or rights["add"]:
+                        links.append((route, label))
             links.append(("admin:index", "مدیریت سامانه"))
         if not links:
             links.append(("notice", "اطلاعیه‌ها"))

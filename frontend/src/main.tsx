@@ -4,6 +4,7 @@ import logo from "../../static_css/logo/logo.png";
 import "./portal.css";
 import ContentPage, { type Screen } from "./ContentPage";
 import Calendar from "./Calendar";
+import StaffCatalog from "./StaffCatalog";
 
 type Session = {
   authenticated: boolean;
@@ -118,6 +119,8 @@ function Portal() {
 }
 
 const calendar = document.getElementById("calendar-window");
+const catalog = document.getElementById("staff-catalog");
 const screen = root.dataset.screen as Screen | undefined;
 const app = screen ? <ContentPage screen={screen} /> : <Portal />;
-createRoot(root).render(calendar ? <Calendar period={JSON.parse(calendar.textContent!)} /> : app);
+createRoot(root).render(catalog ? <StaffCatalog config={JSON.parse(catalog.textContent!)} />
+  : calendar ? <Calendar period={JSON.parse(calendar.textContent!)} /> : app);

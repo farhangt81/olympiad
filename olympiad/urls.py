@@ -23,6 +23,7 @@ from accounts import session_api
 from accounts.views import landing
 
 urlpatterns = [
+    path('', include('academics.staff_urls')),
     path('api/v1/materials/', MaterialsAPI.as_view(), name='materials_api'),
     path('api/v1/notices/', NoticeFeedAPI.as_view(), name='notice_api'),
     path('api/v1/teacher/notices/', NoticeFeedAPI.as_view(teacher=True), name='teacher_notice_api'),
