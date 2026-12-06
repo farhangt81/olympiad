@@ -1,6 +1,7 @@
 asgiref==3.13.0
 Django==5.2.20
 django-autocomplete-light==5.0.0
+djangorestframework==3.18.3
 et_xmlfile==2.0.0
 ftputil==5.2.0
 jalali_core==1.0.1

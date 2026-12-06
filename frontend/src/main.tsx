@@ -1,0 +1,118 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { createRoot } from "react-dom/client";
+import logo from "../../static_css/logo/logo.png";
+import "./portal.css";
+
+type Session = {
+  authenticated: boolean;
+  csrfToken: string;
+  navigation: { href: string; label: string }[];
+};
+
+const root = document.getElementById("root")!;
+const endpoint = "/api/v1/session/";
+
+function Portal() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const generation = useRef(0);
+  const posting = useRef(false);
+
+  const inspect = useCallback(async () => {
+    if (posting.current) return;
+    const current = ++generation.current;
+    try {
+      const response = await fetch(endpoint, { cache: "no-store" });
+      if (!response.ok) throw new Error();
+      const state: Session = await response.json();
+      if (current === generation.current) setSession(state);
+    } catch {
+      if (current === generation.current) setError("بررسی وضعیت ورود ممکن نشد. دوباره تلاش کنید.");
+    }
+  }, []);
+
+  useEffect(() => {
+    void inspect();
+    const refresh = () => { if (!document.hidden) void inspect(); };
+    window.addEventListener("pageshow", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    const timer = window.setInterval(refresh, 60_000);
+    return () => {
+      ++generation.current;
+      clearInterval(timer);
+      window.removeEventListener("pageshow", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [inspect]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!session || posting.current) return;
+    const signingIn = !session.authenticated;
+    const data = Object.fromEntries(new FormData(event.currentTarget));
+    posting.current = true;
+    ++generation.current;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(endpoint + (signingIn ? "login/" : "logout/"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": session.csrfToken },
+        body: JSON.stringify(data),
+      });
+      if (response.status === 403) {
+        posting.current = false;
+        await inspect();
+        setError("وضعیت نشست تغییر کرده است. دوباره تلاش کنید.");
+        return;
+      }
+      if (!response.ok) {
+        setError(response.status === 400 ? "نام کاربری یا رمز عبور صحیح نیست." : "درخواست انجام نشد. دوباره تلاش کنید.");
+        return;
+      }
+      const updated: Session = await response.json();
+      if (signingIn) {
+        window.location.replace(root.dataset.next || "/");
+      } else {
+        setSession(updated);
+        window.location.replace("/account/login/");
+      }
+    } catch {
+      setError("ارتباط با سامانه برقرار نشد. دوباره تلاش کنید.");
+    } finally {
+      posting.current = false;
+      setBusy(false);
+    }
+  }
+
+  return <div className="portal">
+    <aside className="identity" aria-label="المپیاد طلایی‌ها">
+      <div className="brand"><img src={logo} alt="" /><span>المپیاد طلایی‌ها</span></div>
+      <div className="diagram" aria-hidden="true"><i /><i /><i /><b /></div>
+    </aside>
+    <section className="workspace">
+      <div className="panel">
+        <h1>{session?.authenticated ? "میز کار" : "ورود به سامانه"}</h1>
+        {error && <p className="error" role="alert">{error}</p>}
+        {!session ? <div role="status">{error
+          ? <button onClick={() => { setError(""); void inspect(); }}>تلاش مجدد</button>
+          : "در حال بررسی نشست…"}</div>
+        : session.authenticated ? <>
+          <nav aria-label="بخش‌های سامانه">{session.navigation.map(item =>
+            <a href={item.href} key={item.href}>{item.label}<span aria-hidden="true">←</span></a>
+          )}</nav>
+          <form onSubmit={submit}><button className="secondary" disabled={busy}>خروج از حساب</button></form>
+        </> : <form onSubmit={submit}>
+          <label htmlFor="username">نام کاربری</label>
+          <input id="username" name="username" autoComplete="username" dir="auto" required maxLength={150} />
+          <label htmlFor="password">رمز عبور</label>
+          <input id="password" name="password" type="password" autoComplete="current-password" dir="auto" required />
+          <button type="submit" disabled={busy}>{busy ? "در حال ورود…" : "ورود به حساب"}</button>
+        </form>}
+      </div>
+    </section>
+  </div>;
+}
+
+createRoot(root).render(<Portal />);

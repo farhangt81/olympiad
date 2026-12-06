@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>سامانهٔ المپیاد طلایی‌ها</title>
+  <script type="module" src="/src/main.tsx"></script>
+</head>
+<body>
+  <main id="root" data-next="{{ next|default:'' }}">
+    {% if user.is_authenticated %}
+    <p><a href="{% url 'classic_home' %}">ورود به میز کار ساده</a></p>
+    {% else %}
+    <p><a href="{% url 'classic_login' %}?next={{ next|urlencode }}">ورود با فرم ساده</a></p>
+    {% endif %}
+  </main>
+</body>
+</html>

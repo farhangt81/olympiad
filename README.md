@@ -18,6 +18,20 @@ python manage.py runserver
 
 Open the login page at `http://127.0.0.1:8000/account/login/`. The example settings use a separate development database in `.local/`. To create a local administrator, run `python manage.py createsuperuser`.
 
+## React portal
+
+Use Node 22.12 or newer. From the repository root, build the TypeScript frontend before starting or restarting Django.
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run build
+python manage.py runserver
+```
+
+Open `/account/login/` for sign-in and `/` for the workspace. Django serves the entry document and the existing session cookie authenticates API requests. Each account sees links for its memberships. The links open the existing notice, materials, calendar, and administration pages. During development, run `npm --prefix frontend run watch` in another terminal and refresh after edits.
+
+For deployment, build before `collectstatic`, include `frontend/dist/portal.html` in the application release, and serve the collected assets under `/static/`. Django selects the React interface when the built entry document exists at startup. Set `DJANGO_REACT_PORTAL=False` and restart Django to roll back to the classic screens. The classic sign-in form is also available at `/account/classic/login/`.
+
 ## Backend checks
 
 ```sh

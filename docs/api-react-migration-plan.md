@@ -43,6 +43,8 @@ Start these milestones after the Phase 1 baseline. Rehearse the database change 
 
 ## Release decisions
 
+**Account activation before Phase 5.** Replace identifier-based initial passwords in the staff create and spreadsheet import paths with unusable passwords and a single-use, time-limited invitation. Agree on a verified delivery channel with the school. Give staff an identity-verified recovery path for students or teachers without access to that channel. For existing accounts using the old provisioning policy, stage resets by cohort and confirm recovery works before enforcing a password change. Verify token expiry, reuse prevention, and password selection before rolling out the new provisioning screens.
+
 1. **Notice audiences.** Confirm the intended result when an individual target and a course or olympiad are both populated. Turn the agreed behavior into tests before migrating the feeds.
 2. **Course entitlements and imports.** Validate camp mappings and enrollment uniqueness against aggregate counts and duplicate reports before introducing constraints or backfills. Preserve existing records while staff resolve ambiguous matches.
 3. **Rollout.** Use synthetic fixtures in CI. In staging, compare eligible record IDs between implementations and investigate differences, including intentional access-control corrections. Back up the database before data migrations and verify restore separately. Keep schema changes backward-compatible through the rollback window.

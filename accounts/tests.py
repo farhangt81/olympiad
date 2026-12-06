@@ -1,5 +1,5 @@
 from django.contrib.auth.models import Permission, User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from academics.models import Course, ImportantFile, Olympiad
@@ -7,6 +7,7 @@ from notices.models import CourseNotice, Notice, TeacherNotice
 from .models import Profile, Teacher
 
 
+@override_settings(REACT_PORTAL_ENABLED=False)
 class PortalBaselineTests(TestCase):
     @classmethod
     def setUpTestData(cls):

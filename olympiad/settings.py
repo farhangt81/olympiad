@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'notices',
     'academics',
     'dal',
+    'rest_framework',
     'dal_select2'
 ]
 
@@ -58,12 +59,17 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
+FRONTEND_BUILD = BASE_DIR / "frontend" / "dist"
+REACT_PORTAL_ENABLED = config(
+    "DJANGO_REACT_PORTAL", default=(FRONTEND_BUILD / "portal.html").is_file(), cast=bool
+)
+
 ROOT_URLCONF = 'olympiad.urls'
 
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [BASE_DIR / 'templates'],
+        'DIRS': [BASE_DIR / 'templates', FRONTEND_BUILD],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -126,6 +132,9 @@ USE_TZ = True
 STATICFILES_DIRS = [
     BASE_DIR / 'static_css'
 ]
+
+if (FRONTEND_BUILD / "assets").is_dir():
+    STATICFILES_DIRS.append(("portal/assets", FRONTEND_BUILD / "assets"))
 
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'static'

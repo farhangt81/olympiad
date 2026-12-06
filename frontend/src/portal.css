@@ -1,0 +1,56 @@
+@font-face {
+  font-family: Portal;
+  src: url("../../static_css/fonts/at1.woff") format("woff");
+  font-display: swap;
+}
+:root {
+  font-family: Portal, Tahoma, sans-serif;
+  color: #172f39;
+  background: #faf8f2;
+  line-height: 1.65;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input { font: inherit; }
+.portal { min-height: 100svh; display: grid; grid-template-columns: minmax(16rem, 0.8fr) 1.2fr; }
+.identity {
+  background: #183c48;
+  color: #fff7dd;
+  position: relative;
+  overflow: hidden;
+  padding: clamp(2rem, 6vw, 6rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.brand { position: relative; z-index: 1; display: grid; justify-items: start; gap: 1rem; font-size: clamp(1.5rem, 3vw, 3rem); font-weight: bold; }
+.brand img { width: 5rem; height: 5rem; object-fit: contain; border-radius: 50%; background: #fff; padding: 0.35rem; }
+.diagram { position: absolute; width: 33rem; aspect-ratio: 1; left: -22%; bottom: -16rem; transform: rotate(-28deg); }
+.diagram i { position: absolute; inset: 0; border: 1px solid #c7ad71; border-radius: 50%; }
+.diagram i:nth-child(2) { inset: 15%; }
+.diagram i:nth-child(3) { inset: 30%; }
+.diagram b { position: absolute; inset: 50% -20% auto; height: 1px; background: #c7ad71; }
+.workspace { display: grid; align-content: center; padding: clamp(1.5rem, 6vw, 6rem); }
+.panel { width: min(100%, 26rem); margin-inline: auto; }
+h1 { margin: 0 0 2rem; font-size: clamp(2rem, 4vw, 3.2rem); line-height: 1.35; }
+label { display: block; font-weight: bold; margin-block: 1rem 0.4rem; }
+input, button, nav a { min-height: 3.25rem; border-radius: 0.5rem; }
+input { width: 100%; padding: 0.65rem 0.9rem; color: inherit; background: white; border: 1px solid #858e8b; }
+button { margin-block-start: 1.6rem; width: 100%; border: 0; background: #194957; color: white; font-weight: bold; cursor: pointer; }
+button:hover { background: #0b3645; }
+button:disabled { opacity: 0.7; cursor: wait; }
+:focus-visible { outline: 3px solid #986019; outline-offset: 3px; }
+.error { border-inline-start: 3px solid #ad3233; padding: 0.65rem 0.9rem; color: #832121; background: #fff0eb; }
+nav { display: grid; gap: 0.65rem; }
+nav a { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.8rem 1rem; border: 1px solid #ced4cc; background: white; color: inherit; text-decoration: none; }
+nav a:hover { border-color: #194957; }
+.secondary { background: transparent; color: #194957; border: 1px solid #82938e; }
+.secondary:hover { background: #e5eeea; }
+@media (max-width: 640px) {
+  .portal { display: flex; flex-direction: column; }
+  .identity { padding: 1.5rem; }
+  .brand { display: flex; align-items: center; gap: 0.8rem; }
+  .brand img { width: 3rem; height: 3rem; }
+  .diagram { width: 14rem; left: -2rem; bottom: -9rem; }
+  .workspace { padding-block: 3rem; }
+}
