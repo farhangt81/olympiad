@@ -3,9 +3,12 @@ import shutil
 from ftputil import FTPHost
 from django.core.files.storage import FileSystemStorage
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 
 class ParspackDownloadStorage(FileSystemStorage):
     def _connect(self):
+        if not all((settings.PARSPACK_FTP_HOST, settings.PARSPACK_FTP_USER, settings.PARSPACK_FTP_PASS)):
+            raise ImproperlyConfigured("Configure PARSPACK_FTP_HOST, PARSPACK_FTP_USER and PARSPACK_FTP_PASS for uploads.")
         return FTPHost(
             settings.PARSPACK_FTP_HOST,
             settings.PARSPACK_FTP_USER,

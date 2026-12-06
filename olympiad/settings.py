@@ -13,18 +13,23 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from decouple import config, Csv
 from pathlib import Path
-import os
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-DEBUG = False
-ALLOWED_HOSTS = ["www.talayiha.school", "talayiha.school", "127.0.0.1"]
-CSRF_TRUSTED_ORIGINS = ["https://talayiha.school", "https://www.talayiha.school", "https://oae.talayiha.school", "https://www.oae.talayiha.school", 'http://127.0.0.1/']
+DEBUG = config('DJANGO_DEBUG', default=False, cast=bool)
+ALLOWED_HOSTS = config(
+    "DJANGO_ALLOWED_HOSTS", cast=Csv(),
+    default="www.talayiha.school,talayiha.school,127.0.0.1,localhost",
+)
+CSRF_TRUSTED_ORIGINS = config(
+    "DJANGO_CSRF_TRUSTED_ORIGINS", cast=Csv(),
+    default="https://talayiha.school,https://www.talayiha.school,https://oae.talayiha.school,https://www.oae.talayiha.school",
+)
 CORS_ALLOW_ALL_ORIGINS = config("CORS_ALLOW_ALL_ORIGINS", default=False, cast=bool)
 CORS_ALLOWED_ORIGINS = config("CORS_ALLOWED_ORIGINS", cast=Csv(), default="")
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-hd7pc7#y)yboz-tjc=&e415k*gdpvp49r#_e0y29^9v9c_$3-2'
+SECRET_KEY = config("DJANGO_SECRET_KEY")
 
 
 # Application definition
@@ -79,7 +84,7 @@ WSGI_APPLICATION = 'olympiad.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': config("SQLITE_PATH", default=str(BASE_DIR / "db.sqlite3")),
     }
 }
 
@@ -131,52 +136,21 @@ STATIC_ROOT = BASE_DIR / 'static'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # ۱. تنظیمات FTP پارس‌پک
-PARSPACK_FTP_HOST = '130.185.79.177' # یا آی‌پی سرور دانلود
-PARSPACK_FTP_USER = 'pz20306'
-PARSPACK_FTP_PASS = 'nngxns38'
-PARSPACK_FTP_DIR = '/public_html/talayiha.school/' # پوشه‌ای که در سرور برای فایل‌هایتان انتخاب کردید
+PARSPACK_FTP_HOST = config("PARSPACK_FTP_HOST", default="")
+PARSPACK_FTP_USER = config("PARSPACK_FTP_USER", default="")
+PARSPACK_FTP_PASS = config("PARSPACK_FTP_PASS", default="")
+PARSPACK_FTP_DIR = config("PARSPACK_FTP_DIR", default="/public_html/talayiha.school/")
 
 # ۲. دامنه عمومی دانلود
 # این آدرسی است که کاربر در مرورگر تایپ می‌کند و فایل را دریافت می‌کند
-PARSPACK_PUBLIC_URL = 'https://dl.talayiha.ir' 
+PARSPACK_PUBLIC_URL = config("PARSPACK_PUBLIC_URL", default="https://dl.talayiha.ir")
 
 # ۳. ثبت استوریج در تنظیمات (اختیاری اما بهتر است برای شفافیت)
 MEDIA_STORAGE = 'academics.storage.ParspackDownloadStorage'
 
-# Logging to django-error.log
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-
-    "formatters": {
-        "verbose": {
-            "format": (
-                "{asctime} {levelname} {name} "
-                "process={process:d} thread={thread:d} {message}"
-            ),
-            "style": "{",
-        },
-    },
-
-    "handlers": {
-        "console_errors": {
-            "class": "logging.StreamHandler",
-            "level": "ERROR",
-            "formatter": "verbose",
-        },
-        "django_error_file": {
-            "class": "logging.handlers.WatchedFileHandler",
-            "level": "ERROR",
-            "filename": "/var/log/gunicorn/django-error.log",
-            "formatter": "verbose",
-        },
-    },
-
-    "loggers": {
-        "django.request": {
-            "handlers": ["console_errors", "django_error_file"],
-            "level": "ERROR",
-            "propagate": False,
-        },
-    },
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {"django": {"handlers": ["console"], "level": "INFO", "propagate": False}},
 }

@@ -9,3 +9,5 @@ __pycache__/
 *.pyc
 .DS_Store
 /accounts/management/commands/load_data.py*
+.venv/
+/.local/
