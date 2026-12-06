@@ -1,8 +1,9 @@
+from .feeds import visible_notices
 from .calendar import calendar_events, student_series
 from django.shortcuts import render
 from django.views.generic.list import ListView
 from .models import Notice, TeacherNotice, CourseNotice, CourseNoticeException, CourseNoticeOverride, CourseNoticeMove
-from accounts.models import Profile, Teacher
+from accounts.models import Profile
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import models
 from datetime import timedelta
@@ -19,25 +20,7 @@ class NoticeView(LoginRequiredMixin, ListView):
     ordering = ["-created_at"]
 
     def get_queryset(self):
-        response = []
-        for notice in Notice.objects.all():
-            if notice.show_to_all:
-                if notice not in response:
-                    response.append(notice)
-            elif notice.user_national_code == self.request.user.username:
-                if notice not in response:
-                    response.append(notice)
-            else:
-                for p in Profile.objects.filter(user=self.request.user).all():
-                    if notice.olympiad and notice.course:
-                        if notice.olympiad == p.olympiad and notice.course == p.course:
-                            if notice not in response:
-                                response.append(notice)
-                    else:
-                        if notice.olympiad == p.olympiad or notice.course == p.course:
-                            if notice not in response:
-                                response.append(notice)
-        return response
+        return visible_notices(self.request.user)
 
 class CourseTableView(LoginRequiredMixin, ListView):
     model = CourseNotice
@@ -667,24 +650,8 @@ def calendar_view(request):
         return TemplateResponse(request, "notices/student_calendar.html", ctx)
 
 
-class TeacherNoticeView(LoginRequiredMixin, ListView):
+class TeacherNoticeView(NoticeView):
     model = TeacherNotice
-    template_name = "notices/home.html"
-    context_object_name = "notices"
-    login_url = '/account/login/'
-    ordering = ["-created_at"]
 
     def get_queryset(self):
-        response = []
-        for notice in TeacherNotice.objects.all():
-            if notice.show_to_all:
-                if notice not in response:
-                    response.append(notice)
-            elif notice.user_mobile_number == self.request.user.username:
-                if notice not in response:
-                    response.append(notice)
-            else:
-                if notice.olympiad and notice.olympiad == Teacher.objects.filter(user=self.request.user).first().olympiad:
-                    if notice not in response:
-                        response.append(notice)
-        return response
+        return visible_notices(self.request.user, teacher=True)

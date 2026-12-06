@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django.db import models
 from .storage import ParspackDownloadStorage
 from base_models.models import UserTrackedModel
@@ -25,6 +26,19 @@ class Olympiad(models.Model):
 class Course(models.Model):
     name = models.CharField(verbose_name="عنوان")
     semester = models.IntegerField(verbose_name="دوره")
+    support_course = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="source_courses", verbose_name="کلاس رفع اشکال",
+    )
+
+    def clean(self):
+        super().clean()
+        if self.support_course_id and (
+            self.support_course_id == self.pk or self.support_course.semester != self.semester
+        ):
+            raise ValidationError({"support_course": "کلاس رفع اشکال باید کلاس دیگری در همین دوره باشد."})
+        if self.pk and self.source_courses.exclude(semester=self.semester).exists():
+            raise ValidationError({"semester": "دوره باید با کلاس‌های مرتبط یکسان باشد."})
 
     class Meta:
         verbose_name = "کلاس"

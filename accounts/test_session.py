@@ -43,6 +43,7 @@ class SessionTests(TestCase):
         self.user.is_staff = True
         self.user.save(update_fields=["is_staff"])
         self.assertEqual(destinations(), [reverse("admin:index")])
+        self.assertRedirects(self.client.get(reverse("classic_home")), reverse("admin:index"), fetch_redirect_response=False)
         self.user.is_staff = False
         self.user.save(update_fields=["is_staff"])
         Teacher.objects.create(user=self.user, name="مدرس نمونه")

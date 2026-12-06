@@ -20,6 +20,8 @@ class PortalBaselineTests(TestCase):
         subject = Olympiad.objects.create(name="نمونه")
         course = Course.objects.create(name="کمپ طلاگیری", semester=1404)
         support = Course.objects.create(name="رفع اشکال کمپ طلاگیری", semester=1404)
+        course.support_course = support
+        course.save(update_fields=["support_course"])
         Profile.objects.create(user=cls.student, course=course, olympiad=subject, national_code="0000000000")
         instructor = Teacher.objects.create(user=cls.teacher, name="مدرس نمونه", olympiad=subject)
         CourseNotice.objects.create(

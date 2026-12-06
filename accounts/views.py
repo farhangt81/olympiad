@@ -13,15 +13,21 @@ def landing(request):
         return redirect("login")
     if settings.REACT_PORTAL_ENABLED:
         return render(request, "portal.html")
-    return classic_landing(request)
+    return _feed_landing(request.user)
 
 
 def classic_landing(request):
     if not request.user.is_authenticated:
         return redirect("classic_login")
-    if request.user.teacher.exists():
-        return redirect("teacher_notice")
-    return redirect("notice")
+    return _feed_landing(request.user, classic=True)
+
+
+def _feed_landing(user, classic=False):
+    if user.teacher.exists():
+        return redirect("classic_teacher_notice" if classic else "teacher_notice")
+    if user.is_staff and not user.profile.exists():
+        return redirect("admin:index")
+    return redirect("classic_notice" if classic else "notice")
 
 
 class ClassicLoginView(auth_views.LoginView):

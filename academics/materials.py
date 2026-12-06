@@ -1,0 +1,26 @@
+from django.db.models import Exists, OuterRef, Q
+
+from accounts.models import Profile
+from .models import ImportantFile, Session
+
+
+def material_groups(user):
+    enrollments = Profile.objects.filter(user=user).filter(
+        Q(course_id=OuterRef("course_id"))
+        | Q(course__support_course_id=OuterRef("course_id"), course__semester=OuterRef("course__semester"))
+    )
+    visible = (
+        (Q(olympiad__isnull=True) & Exists(enrollments))
+        | Exists(enrollments.filter(olympiad_id=OuterRef("olympiad_id")))
+    )
+    groups = {}
+    files = ImportantFile.objects.filter(visible).select_related("course", "olympiad").order_by("number_of_file", "pk")
+    sessions = Session.objects.filter(visible).select_related("course", "olympiad", "teacher").order_by("number_of_session", "pk")
+    for kind, records in [("important_files", files), ("sessions", sessions)]:
+        for record in records:
+            key = (record.course_id, record.olympiad_id)
+            if key not in groups:
+                groups[key] = {"course": record.course, "olympiad": record.olympiad, "important_files": [], "sessions": []}
+            groups[key][kind].append(record)
+    return sorted(groups.values(), key=lambda g: (-g["course"].semester, g["course"].name, g["course"].pk,
+                                                  g["olympiad"].pk if g["olympiad"] else 0))

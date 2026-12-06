@@ -4,12 +4,12 @@
 <div style="padding: 0 25px;">
 <h2>دوره های شما</h2>
 
-{% for course, data in course_files.items %}
+{% for data in course_files %}
 
 <div class="course-card">
 
     <div onclick="toggleCourse('course{{ forloop.counter }}')" class="course-header">
-        ▶ {{ course }}
+        ▶ {{ data.course }} {% if data.olympiad %}— {{ data.olympiad }}{% endif %}
     </div>
 
     <div id="course{{ forloop.counter }}" class="course-files">

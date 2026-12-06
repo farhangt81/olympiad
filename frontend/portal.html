@@ -8,9 +8,11 @@
 </head>
 <body>
   {% if calendar_window %}{{ calendar_window|json_script:"calendar-window" }}{% endif %}
-  <main id="root" data-next="{{ next|default:'' }}">
+  <main id="root" data-screen="{{ content_screen }}" data-next="{{ next|default:'' }}">
     {% if calendar_window %}
     <a href="{% url 'classic_calendar' %}?{{ request.GET.urlencode }}">نمای سادهٔ تقویم</a>
+    {% elif classic_url %}
+    <a href="{{ classic_url }}">نمای ساده</a>
     {% elif user.is_authenticated %}
     <p><a href="{% url 'classic_home' %}">ورود به میز کار ساده</a></p>
     {% else %}

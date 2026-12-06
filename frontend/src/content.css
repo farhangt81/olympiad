@@ -1,0 +1,17 @@
+.content-page { width: min(100%, 56rem); margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); overflow-wrap: anywhere; }
+.content-page header { background: #183c48; color: #fff7dd; padding: clamp(1.25rem, 4vw, 2.5rem); border-radius: 1rem; margin-bottom: 1.5rem; }
+.content-page header a { color: inherit; }
+.content-page header h1 { margin: .75rem 0 0; }
+.feed-list, .course-groups { display: grid; gap: .85rem; }
+.feed-list article, .course-group { border: 1px solid #ced4cc; border-radius: .7rem; background: white; }
+.feed-list article { padding: 1.25rem; }
+.feed-list p { white-space: pre-wrap; }
+.content-page time { font-size: .9rem; color: #465e65; }
+.content-page a { color: #194957; }
+.course-group summary { padding: 1rem; cursor: pointer; font-weight: bold; }
+.group-body { padding: 0 1.25rem 1rem; }
+.group-body h2 { font-size: 1.15rem; }
+.lesson { padding: .8rem 0; border-top: 1px solid #ced4cc; }
+.lesson p, .lesson h3 { margin: .4rem 0; }
+.important-files { list-style: none; padding: 0; }
+.feed-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; margin-block: 1.5rem; }

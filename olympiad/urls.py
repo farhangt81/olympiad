@@ -16,11 +16,16 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
+from academics.materials_api import MaterialsAPI
+from notices.feeds_api import NoticeFeedAPI
 from notices.calendar_api import StudentCalendarAPI
 from accounts import session_api
 from accounts.views import landing
 
 urlpatterns = [
+    path('api/v1/materials/', MaterialsAPI.as_view(), name='materials_api'),
+    path('api/v1/notices/', NoticeFeedAPI.as_view(), name='notice_api'),
+    path('api/v1/teacher/notices/', NoticeFeedAPI.as_view(teacher=True), name='teacher_notice_api'),
     path('api/v1/calendar/', StudentCalendarAPI.as_view(), name='calendar_api'),
     path('api/v1/session/', session_api.SessionInfo.as_view(), name='session_info'),
     path('api/v1/session/login/', session_api.SessionLogin.as_view(), name='session_login'),

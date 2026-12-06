@@ -28,7 +28,17 @@ npm --prefix frontend run build
 python manage.py runserver
 ```
 
-Open `/account/login/` for sign-in and `/` for the workspace. Django serves the entry document and the existing session cookie authenticates API requests. Enrolled students can open the React calendar at `/notice/calendar/`. Notices, materials, and administration links open their Django pages. During development, run `npm --prefix frontend run watch` in another terminal and refresh after edits.
+Open `/account/login/` for sign-in and `/` for the workspace. Django serves the entry document and the existing session cookie authenticates API requests. Enrolled students can open the React calendar at `/notice/calendar/`. The workspace also links to the notice feeds and materials available to the signed-in user. Staff can open Django administration. During development, run `npm --prefix frontend run watch` in another terminal and refresh after edits.
+
+| Screen | React page | Read-only API |
+|---|---|---|
+| Student notices | `/notice/list/` | `/api/v1/notices/` |
+| Teacher notices | `/notice/teacher_list/` | `/api/v1/teacher/notices/` |
+| Course materials | `/academic/sessions/` | `/api/v1/materials/` |
+
+Both feeds return 20 notices per page, newest first. Use `?page=2` for the next page. Course and olympiad targets on the same student notice must match a single enrollment. When a non-broadcast notice specifies an individual, only that recipient can see it, even if a group is also selected. Each screen also has a Django fallback at its page URL followed by `classic/`.
+
+Run `python manage.py migrate` before using the materials screen. Migration 0019 links an existing gold camp to its support course when both names are unique in the same semester. Staff can set the support course on the course record for new or ambiguous pairs. The materials list includes general and matching olympiad files for the student's enrolled courses and their linked support courses. Students without enrollments receive an empty list. Download links continue to use the configured public file host and can be shared once obtained.
 
 The calendar supports a daily agenda, Saturday-first weeks, and Jalali months. Selecting a month cell opens that day's classes. Existing bookmarks using `week` or `jy` and `jm` work, and the classic calendar is available at `/notice/calendar/classic/`. The read-only `GET /api/v1/calendar/?from=2026-03-21&to=2026-03-28` endpoint takes an inclusive start and exclusive end in Tehran dates, up to 42 days. Each event includes its effective date and time, and the series ID and original date identify the occurrence across moves.
 
