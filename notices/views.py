@@ -1,3 +1,4 @@
+from .calendar import calendar_events, student_series
 from django.shortcuts import render
 from django.views.generic.list import ListView
 from .models import Notice, TeacherNotice, CourseNotice, CourseNoticeException, CourseNoticeOverride, CourseNoticeMove
@@ -393,92 +394,6 @@ def calendar_view(request):
             month_fa = PERSIAN_MONTHS[jdate.month]
             return f"{month_fa} {jdate.year}"
 
-        def occurs_in_range(series, range_start, range_end):
-            out = []
-            if not series.repeat_weekly:
-                if range_start <= series.start_date < range_end:
-                    out.append(series.start_date)
-                return out
-
-            if series.start_date >= range_end:
-                return out
-            if series.repeat_until and series.repeat_until < range_start:
-                return out
-
-            occ = series.start_date
-            if occ < range_start:
-                delta_days = (range_start - occ).days
-                weeks = (delta_days + 6) // 7
-                occ = occ + timedelta(days=weeks * 7)
-
-            while occ < range_end:
-                if occ >= series.start_date and (not series.repeat_until or occ <= series.repeat_until):
-                    out.append(occ)
-                occ += timedelta(days=7)
-            return out
-
-        def build_occurrence(series, occ_date, ov):
-            starts_at = ov.starts_at if (ov and ov.starts_at) else series.starts_at
-            ends_at = ov.ends_at if (ov and ov.ends_at) else series.ends_at
-
-            topic = (ov.topic if (ov and getattr(ov, "topic", None)) else series.topic)
-            teacher = (ov.teacher if (ov and getattr(ov, "teacher", None)) else series.teacher)
-            number_of_period = (
-                ov.number_of_period
-                if (ov and getattr(ov, "number_of_period", None) is not None)
-                else series.number_of_period
-            )
-
-            return SimpleNamespace(
-                id=series.id,
-                pk=series.pk,
-                series_id=series.id,
-                occ_date=occ_date,
-                course=series.course,
-                olympiad=series.olympiad,
-                repeat_weekly=series.repeat_weekly,
-                repeat_until=series.repeat_until,
-                start_date=series.start_date,
-                starts_at=starts_at,
-                ends_at=ends_at,
-                topic=topic,
-                teacher=teacher,
-                number_of_period=number_of_period,
-                has_override=bool(ov),
-                is_moved=False,           # ✅ new
-                original_date=None,       # ✅ new
-                _series=series,
-            )
-
-        # ✅ new: build moved occurrence (uses CourseNoticeMove snapshot fields)
-        def build_moved_occurrence(series, mv):
-            starts_at = mv.starts_at or series.starts_at
-            ends_at = mv.ends_at or series.ends_at
-            topic = mv.topic or series.topic
-            teacher = mv.teacher or series.teacher
-            number_of_period = mv.number_of_period if mv.number_of_period is not None else series.number_of_period
-
-            return SimpleNamespace(
-                id=series.id,
-                pk=series.pk,
-                series_id=series.id,
-                occ_date=mv.new_date,     # ✅ shown on the new date
-                course=series.course,
-                olympiad=series.olympiad,
-                repeat_weekly=series.repeat_weekly,
-                repeat_until=series.repeat_until,
-                start_date=series.start_date,
-                starts_at=starts_at,
-                ends_at=ends_at,
-                topic=topic,
-                teacher=teacher,
-                number_of_period=number_of_period,
-                has_override=True,        # treat moved as “special”
-                is_moved=True,            # ✅ new
-                original_date=mv.original_date,
-                _series=series,
-            )
-        
         # ---------------- Querystring (view + filters) ----------------
         view_mode = (request.GET.get("view") or "day").strip().lower()
         if view_mode not in ("week", "day", "month"):
@@ -491,17 +406,8 @@ def calendar_view(request):
         
         # ---------------- Base queryset (profiles applied) ----------------
 
-        profiles = Profile.objects.filter(user=request.user)
+        qs = student_series(request.user)
 
-        query = models.Q()
-        for course_id, olympiad_id in profiles.values_list("course_id", "olympiad_id"):
-            query |= models.Q(course_id=course_id, olympiad_id=olympiad_id)
-
-        if query:
-            qs = CourseNotice.objects.filter(query).select_related("course", "olympiad")
-        else:
-            qs = CourseNotice.objects.none()
-        
         colors = {(c.course, c.olympiad): c for c in CourseNoticeColor.objects.all()}
 
         today = timezone.localdate()
@@ -519,41 +425,6 @@ def calendar_view(request):
             day_url=build_url({"view": "day", "date": today.strftime("%Y-%m-%d")}),
         )
 
-        # ✅ Helper: fetch exceptions/overrides/moves for a visible range (bulk)
-        def fetch_exceptions_overrides_moves(series_qs, range_start, range_end):
-            series_ids = list(series_qs.values_list("id", flat=True))
-            if not series_ids:
-                return set(), {}, {}, []
-
-            exc = set(
-                CourseNoticeException.objects.filter(
-                    series_id__in=series_ids,
-                    date__gte=range_start,
-                    date__lt=range_end,
-                ).values_list("series_id", "date")
-            )
-
-            ovs = {
-                (o.series_id, o.date): o
-                for o in CourseNoticeOverride.objects.filter(
-                    series_id__in=series_ids,
-                    date__gte=range_start,
-                    date__lt=range_end,
-                )
-            }
-
-            # moves: we must consider both original_date and new_date possibly in range
-            moves = list(
-                CourseNoticeMove.objects.filter(series_id__in=series_ids).filter(
-                    models.Q(original_date__gte=range_start, original_date__lt=range_end) |
-                    models.Q(new_date__gte=range_start, new_date__lt=range_end)
-                )
-            )
-            move_by_original = {(m.series_id, m.original_date): m for m in moves}
-            moved_into_range = [m for m in moves if range_start <= m.new_date < range_end]
-
-            return exc, ovs, move_by_original, moved_into_range
-        
         # ======================= MONTH VIEW =======================
         if view_mode == "month":
             jy = request.GET.get("jy")
@@ -582,50 +453,8 @@ def calendar_view(request):
             grid_start = start_of_week_saturday(month_start)
             grid_end = start_of_week_saturday(month_end) + timedelta(days=7)
 
-            qs_month = qs.filter(
-                models.Q(repeat_weekly=False, start_date__gte=grid_start, start_date__lt=grid_end)
-                |
-                models.Q(repeat_weekly=True, repeat_until__isnull=True, start_date__lt=grid_end)
-                |
-                models.Q(repeat_weekly=True, repeat_until__gte=grid_start)
-            ).order_by("start_date", "starts_at")
-
-            exceptions, overrides, move_by_original, moved_into_range = fetch_exceptions_overrides_moves(qs_month, grid_start, grid_end)
-
-            grid_days = []
-            d = grid_start
-            while d < grid_end:
-                grid_days.append(d)
-                d += timedelta(days=1)
-
-            events_by_date = {d: [] for d in grid_days}
-
-            # map series for moved building
-            series_by_id = {s.id: s for s in qs_month}
-
-            # normal occurrences (skip moved originals)
-            for series in qs_month:
-                for occ in occurs_in_range(series, grid_start, grid_end):
-                    key = (series.id, occ)
-
-                    # ✅ if moved, skip original date
-                    if key in move_by_original:
-                        continue
-
-                    if key in exceptions:
-                        continue
-
-                    ov = overrides.get(key)
-                    occ_obj = build_occurrence(series, occ, ov)
-                    events_by_date[occ].append(occ_obj)
-
-            # ✅ add moved occurrences on their new_date
-            for mv in moved_into_range:
-                series = series_by_id.get(mv.series_id)
-                if not series:
-                    continue
-                if mv.new_date in events_by_date:
-                    events_by_date[mv.new_date].append(build_moved_occurrence(series, mv))
+            events_by_date = calendar_events(qs, grid_start, grid_end)
+            grid_days = [grid_start + timedelta(days=i) for i in range((grid_end - grid_start).days)]
 
             weeks = []
             for w in range(0, len(grid_days), 7):
@@ -715,17 +544,6 @@ def calendar_view(request):
         prev_week_date = week_start - timedelta(days=7)
         next_week_date = week_start + timedelta(days=7)
 
-        qs_week = qs.filter(
-            models.Q(repeat_weekly=False, start_date__gte=week_start, start_date__lt=week_end)
-            |
-            models.Q(repeat_weekly=True, repeat_until__isnull=True, start_date__lt=week_end)
-            |
-            models.Q(repeat_weekly=True, repeat_until__gte=week_start)
-        ).order_by("start_date", "starts_at")
-
-        exceptions, overrides, move_by_original, moved_into_range = fetch_exceptions_overrides_moves(qs_week, week_start, week_end)
-        series_by_id = {s.id: s for s in qs_week}
-
         week_days = []
         for i in range(7):
             d = week_start + timedelta(days=i)
@@ -737,29 +555,7 @@ def calendar_view(request):
                 "date_label_shamsi": shamsi_label_date(d),
             })
 
-        events_by_date = {wd["date"]: [] for wd in week_days}
-
-        # normal occurrences (skip moved originals)
-        for series in qs_week:
-            for occ in occurs_in_range(series, week_start, week_end):
-                key = (series.id, occ)
-
-                if key in move_by_original:
-                    continue
-
-                if key in exceptions:
-                    continue
-
-                ov = overrides.get(key)
-                events_by_date[occ].append(build_occurrence(series, occ, ov))
-
-        # add moved occurrences
-        for mv in moved_into_range:
-            series = series_by_id.get(mv.series_id)
-            if not series:
-                continue
-            if mv.new_date in events_by_date:
-                events_by_date[mv.new_date].append(build_moved_occurrence(series, mv))
+        events_by_date = calendar_events(qs, week_start, week_end)
 
         week = []
         for wd in week_days:

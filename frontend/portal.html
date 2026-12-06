@@ -7,8 +7,11 @@
   <script type="module" src="/src/main.tsx"></script>
 </head>
 <body>
+  {% if calendar_window %}{{ calendar_window|json_script:"calendar-window" }}{% endif %}
   <main id="root" data-next="{{ next|default:'' }}">
-    {% if user.is_authenticated %}
+    {% if calendar_window %}
+    <a href="{% url 'classic_calendar' %}?{{ request.GET.urlencode }}">نمای سادهٔ تقویم</a>
+    {% elif user.is_authenticated %}
     <p><a href="{% url 'classic_home' %}">ورود به میز کار ساده</a></p>
     {% else %}
     <p><a href="{% url 'classic_login' %}?next={{ next|urlencode }}">ورود با فرم ساده</a></p>

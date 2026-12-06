@@ -28,7 +28,9 @@ npm --prefix frontend run build
 python manage.py runserver
 ```
 
-Open `/account/login/` for sign-in and `/` for the workspace. Django serves the entry document and the existing session cookie authenticates API requests. Each account sees links for its memberships. The links open the existing notice, materials, calendar, and administration pages. During development, run `npm --prefix frontend run watch` in another terminal and refresh after edits.
+Open `/account/login/` for sign-in and `/` for the workspace. Django serves the entry document and the existing session cookie authenticates API requests. Enrolled students can open the React calendar at `/notice/calendar/`. Notices, materials, and administration links open their Django pages. During development, run `npm --prefix frontend run watch` in another terminal and refresh after edits.
+
+The calendar supports a daily agenda, Saturday-first weeks, and Jalali months. Selecting a month cell opens that day's classes. Existing bookmarks using `week` or `jy` and `jm` work, and the classic calendar is available at `/notice/calendar/classic/`. The read-only `GET /api/v1/calendar/?from=2026-03-21&to=2026-03-28` endpoint takes an inclusive start and exclusive end in Tehran dates, up to 42 days. Each event includes its effective date and time, and the series ID and original date identify the occurrence across moves.
 
 For deployment, build before `collectstatic`, include `frontend/dist/portal.html` in the application release, and serve the collected assets under `/static/`. Django selects the React interface when the built entry document exists at startup. Set `DJANGO_REACT_PORTAL=False` and restart Django to roll back to the classic screens. The classic sign-in form is also available at `/account/classic/login/`.
 

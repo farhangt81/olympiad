@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { createRoot } from "react-dom/client";
 import logo from "../../static_css/logo/logo.png";
 import "./portal.css";
+import Calendar from "./Calendar";
 
 type Session = {
   authenticated: boolean;
@@ -115,4 +116,5 @@ function Portal() {
   </div>;
 }
 
-createRoot(root).render(<Portal />);
+const calendar = document.getElementById("calendar-window");
+createRoot(root).render(calendar ? <Calendar period={JSON.parse(calendar.textContent!)} /> : <Portal />);
