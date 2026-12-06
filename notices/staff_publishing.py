@@ -3,11 +3,10 @@ from django.core.validators import URLValidator
 from django.db.models import Q
 from rest_framework import serializers
 from rest_framework.decorators import action
-from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
 from academics.models import Course, Olympiad
-from olympiad.staff import StaffSerializer, StaffViewSet, capabilities
+from olympiad.staff import StaffChoicePermission, StaffSerializer, StaffViewSet
 from .models import Notice, TeacherNotice
 
 
@@ -84,19 +83,13 @@ class TeacherNoticeSerializer(StudentNoticeSerializer):
         model = TeacherNotice
 
 
-class CanSelectAudience(BasePermission):
-    def has_permission(self, request, view):
-        rights = capabilities(request.user, view.queryset.model)
-        return rights["view"] or rights["add"]
-
-
 class StaffStudentNotices(StaffViewSet):
     queryset = Notice.objects.order_by("-created_at", "-pk")
     serializer_class = StudentNoticeSerializer
     search_fields = ("text", "user_national_code")
     recipient_field = "user_national_code"
 
-    @action(detail=False, methods=["get"], permission_classes=[CanSelectAudience])
+    @action(detail=False, methods=["get"], permission_classes=[StaffChoicePermission])
     def targets(self, request):
         result = {"olympiads": Olympiad.objects.order_by("name", "pk").values("id", "name")}
         if self.queryset.model is Notice:

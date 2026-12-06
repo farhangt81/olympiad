@@ -44,6 +44,10 @@ Staff publish student notices at `/staff/notices/` and teacher notices at `/staf
 
 Use `{"type":"broadcast"}` for the whole feed or `{"type":"group","olympiad":3}` for an olympiad. Student groups can also specify a course or a course and olympiad together. Each collection exposes group choices at `targets/`. Lists support `page`, `search`, `audience`, and `olympiad`. Student lists also support `course`. PATCH a detail URL with any changed fields. Supplying an audience replaces all previous targets. DELETE removes the notice from the feed.
 
+Staff manage sessions at `/staff/sessions/` and important files at `/staff/important-files/`. The corresponding API collections are `/api/v1/staff/sessions/` and `/api/v1/staff/important-files/`. Each accepts `search`, `page`, `course`, and `olympiad` and exposes group choices at `choices/`. The sessions collection offers paginated teacher choices at `teachers/?olympiad=<id>&search=<name>`. Send a Gregorian `date` or a Jalali `date_jalali` such as `۱۴۰۴/۰۱/۰۱`.
+
+Use multipart POST or PATCH for uploads. The important-file field is `file`. Session attachments are `lecture_note` and `practice`. A PATCH that omits an attachment keeps the stored file. To clear a session attachment, send JSON null or an empty multipart value. Set its corresponding `_not_exist` flag to true for an unavailable attachment or false for a pending upload. New uploads receive unique paths. Replacing or removing a record preserves previously published files on the download host because other records or existing links can still use them.
+
 Run `python manage.py migrate` before using the materials screen. Migration 0019 links an existing gold camp to its support course when both names are unique in the same semester. Staff can set the support course on the course record for new or ambiguous pairs. The materials list includes general and matching olympiad files for the student's enrolled courses and their linked support courses. Students without enrollments receive an empty list. Download links continue to use the configured public file host and can be shared once obtained.
 
 The calendar supports a daily agenda, Saturday-first weeks, and Jalali months. Selecting a month cell opens that day's classes. Existing bookmarks using `week` or `jy` and `jm` work, and the classic calendar is available at `/notice/calendar/classic/`. The read-only `GET /api/v1/calendar/?from=2026-03-21&to=2026-03-28` endpoint takes an inclusive start and exclusive end in Tehran dates, up to 42 days. Each event includes its effective date and time, and the series ID and original date identify the occurrence across moves.
@@ -58,7 +62,7 @@ python manage.py makemigrations --check --dry-run
 python manage.py test
 ```
 
-The tests create synthetic users and enrollments in Django's test database. File-list tests use stored filenames and require no FTP service.
+The tests create synthetic users and enrollments in Django's test database. Upload tests use a temporary directory to exercise the Parspack storage adapter, including failed transfers and retries.
 
 ## Deployment configuration
 

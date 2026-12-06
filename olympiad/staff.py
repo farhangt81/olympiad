@@ -52,6 +52,12 @@ class StaffPermission(BasePermission):
         return bool(action and capabilities(request.user, view.queryset.model)[action])
 
 
+class StaffChoicePermission(BasePermission):
+    def has_permission(self, request, view):
+        rights = capabilities(request.user, view.queryset.model)
+        return rights["view"] or rights["add"]
+
+
 class StaffSerializer(serializers.ModelSerializer):
     def to_internal_value(self, data):
         if not isinstance(data, dict):

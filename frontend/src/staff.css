@@ -13,3 +13,5 @@
 .notice-form textarea, .staff-search select { width: 100%; padding: .65rem; border: 1px solid #858e8b; border-radius: .5rem; font: inherit; }
 .notice-form textarea { resize: vertical; }
 .notice-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.staff-card .material-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
+.material-fields input[type=file] { max-width: 100%; }

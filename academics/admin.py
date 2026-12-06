@@ -2,7 +2,7 @@ from django.contrib import admin
 from .models import Olympiad, Course, Session, ImportantFile
 from base_models.admin import UserTrackedAdminMixin
 from django import forms
-import jdatetime
+from .validation import format_jalali_date, parse_jalali_date
 from dal import autocomplete
 
 # Register your models here.
@@ -16,7 +16,6 @@ class olympiadAdmin(admin.ModelAdmin):
     list_display = ("name",)
     list_display_links = ("name",)
 
-PERSIAN_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")
 
 class SessionAdminForm(forms.ModelForm):
     date_jalali = forms.CharField(
@@ -25,7 +24,7 @@ class SessionAdminForm(forms.ModelForm):
         help_text="مثال: 1404/07/01"
     )
 
-    number_of_session = forms.CharField(label="ترتیب جلسه")
+    number_of_session = forms.IntegerField(label="ترتیب جلسه", widget=forms.TextInput(attrs={"inputmode": "numeric"}))
 
     class Meta:
         model = Session
@@ -47,28 +46,13 @@ class SessionAdminForm(forms.ModelForm):
 
         # initial on edit
         if self.instance.pk and self.instance.date:
-            j = jdatetime.date.fromgregorian(date=self.instance.date)
-            self.fields["date_jalali"].initial = j.strftime("%Y/%m/%d")
-
-    def _parse_jalali(self, val: str):
-        val = (val or "").strip().translate(PERSIAN_DIGITS)
-        y, m, d = map(int, val.split("/"))
-        return jdatetime.date(y, m, d).togregorian()
+            self.fields["date_jalali"].initial = format_jalali_date(self.instance.date)
 
     def clean_date_jalali(self):
         try:
-            return self._parse_jalali(self.cleaned_data.get("date_jalali"))
-        except Exception:
-            raise forms.ValidationError("فرمت تاریخ جلسه شمسی صحیح نیست (مثال: 1404/07/01)")
-
-    def clean_number_of_session(self):
-        value = self.cleaned_data.get("number_of_session", "")
-        value = str(value).translate(PERSIAN_DIGITS)
-
-        try:
-            return int(value)
-        except ValueError:
-            raise forms.ValidationError("شماره جلسه باید عدد باشد.")
+            return parse_jalali_date(self.cleaned_data["date_jalali"])
+        except (ValueError, OverflowError) as exc:
+            raise forms.ValidationError("فرمت تاریخ جلسه شمسی صحیح نیست (مثال: 1404/07/01)") from exc
 
     def clean(self):
         cleaned = super().clean()
@@ -153,16 +137,7 @@ class SessionAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
         return obj.shamsi_date()
 
 class ImportantFileAdminForm(forms.ModelForm):
-    number_of_file = forms.CharField(label="شماره فایل")
-
-    def clean_number_of_file(self):
-        value = self.cleaned_data.get("number_of_file", "")
-        value = str(value).translate(PERSIAN_DIGITS)
-
-        try:
-            return int(value)
-        except ValueError:
-            raise forms.ValidationError("شماره فایل باید عدد باشد.")
+    number_of_file = forms.IntegerField(label="شماره فایل", widget=forms.TextInput(attrs={"inputmode": "numeric"}))
 
 @admin.register(ImportantFile)
 class ImportantFileAdmin(UserTrackedAdminMixin, admin.ModelAdmin):

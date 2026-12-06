@@ -27,7 +27,9 @@ The first workflow covers course and olympiad setup. Staff can search, create, e
 
 Staff can also publish, retarget, and remove student and teacher notices through React. Each feed uses its own model permissions. Staff can search notices and filter by audience and group. Both reader feeds reflect saved changes immediately.
 
-The remaining workflows are sessions and file uploads, teacher and student records, and Excel import. Account provisioning still depends on the activation and verified delivery decision below.
+Staff can manage sessions and important files in React. The API checks model permissions and ordering within each course and olympiad, filters teacher choices by olympiad, and records the staff actor. Multipart upload tests cover same-name replacements, a failure partway through a two-file upload, and database rollback.
+
+The remaining workflows are teacher and student records and Excel import. Account provisioning still depends on the activation and verified delivery decision below.
 
 ## PostgreSQL and Docker release milestones
 
