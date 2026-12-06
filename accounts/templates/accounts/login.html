@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block body %}
+  {% load static %}
+    <div class="container">
+        <div class="login_card">
+            <img src={% static "logo/logo.png" %} alt="لوگو طلایی‌ها" class="logo">
+            <form method="POST" style="">
+                {% csrf_token %}
+
+                {# This is the crucial part for displaying wrong password/username errors #}
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger" role="alert">
+                        {% for error in form.non_field_errors %}
+                            <p>{{ error }}</p>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                {% for field in form %}
+                    <div class="form-group">
+                        {{ field.label_tag }}
+                        {{ field }}
+                        <p>
+                        {% if field.help_text %}
+                            <small class="help-text">{{ field.help_text }}</small>
+                        {% endif %}
+                        {% for error in field.errors %}
+                            <div class="invalid-feedback d-block">{{ error }}</div>
+                        {% endfor %}
+                        </p>
+                    </div>
+                {% endfor %}
+                <button class="btn btn-primary w-100" type="submit">ورود</button>
+            </form>
+        <div>
+    </div>
+{% endblock body %}

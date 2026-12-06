@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block body %}
+
+{% if view_mode == "month" %}
+    {% include "notices/course_notice_calendar_month.html" %}
+{% else %}
+    {% include "notices/course_notice_calendar.html" %}
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,11 @@
+*.sqlite3
+*.sqlite3-*
+/backup/
+/new/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.DS_Store
+/accounts/management/commands/load_data.py*

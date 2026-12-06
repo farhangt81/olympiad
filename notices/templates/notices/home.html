@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block body %}
+  {% load static %}
+    <div class="logo_container">
+        <div class="logo_card">
+            <img src={% static "logo/logo.png" %} alt="لوگو طلایی‌ها" class="logo">
+        </div>
+    </div>
+    <div class="container">
+        {% if notices %}
+            {% for notice in notices %}
+                <div class="card content">
+                    {% if notice.user_national_code %}
+                        <p style="line-break: anywhere;"> {{ notice.text}} </p>
+                    {% else %}
+                        <p> {{ notice.text }} </p>
+                    {% endif %}
+                    {% if notice.link %}
+                        <p class="mb-3">
+                            <a href="{{ notice.link }}" target="_blank" rel="noopener">
+                               لینک
+                            </a>
+                        </p>
+                    {% endif %}
+                    <div class="date">
+                        <small> {{ notice.shamsi_created_at }} </small>
+                    </div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <div class="card">
+                <p> فعلا هیچ اطلاعیه‌ای برای شما وجود ندارد. </p>
+            <div>
+        {% endif %}
+    </div>
+{% endblock body %}

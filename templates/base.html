@@ -1,0 +1,30 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>المپیاد طلایی‌ها</title>
+    <link rel="icon" type="image/png" href="{% static 'logo/logo.png' %}">
+    <link rel="stylesheet" href="{% static 'style.css' %}?v=2123412.27">
+</head>
+<body class="rtl">
+    {% if user.is_authenticated %}
+    <header class="page-header">
+        <a class="header-btn" href="{% url 'home' %}">داشبورد</a>
+        {% if not user.teacher.exists %}
+        <a class="header-btn" href="{% url 'student_calendar' %}">برنامه کلاسی</a>
+        <a class="header-btn" href="{% url 'sessions' %}">کلاس‌ها</a>
+        {% endif %}
+        {% comment %} {% if user %} {% endcomment %}                
+        <form action="{% url 'logout' %}" method="post">
+            {% csrf_token %}
+            <button class="logout-btn" type="submit">خروج</butt>
+        </form>
+    </header>
+    {% endif %}
+
+    {% block body %}{% endblock body %}
+
+</body>
+</html>

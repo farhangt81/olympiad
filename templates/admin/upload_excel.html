@@ -1,0 +1,114 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" type="text/css" href="{% static 'admin/css/forms.css' %}">
+    <style>
+        /* هماهنگ‌سازی ارتفاع و تراز دکمه‌ها */
+        .submit-row {
+            display: flex !important;
+            align-items: center; /* تراز عمودی وسط */
+            justify-content: flex-start;
+            gap: 10px; /* فاصله بین دکمه‌ها */
+        }
+        .submit-row input, .submit-row a.button {
+            margin: 0 !important; /* حذف مارجین‌های مزاحم */
+            height: 35px; /* ارتفاع یکسان */
+            line-height: 35px; /* تراز متن داخل دکمه */
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 15px;
+        }
+          /* ردیف فایل: لیبل و input دقیقاً یک خط */
+        .form-row.field-file > div{
+            display: flex;
+            align-items: center;   /* تراز عمودی وسط */
+            gap: 12px;             /* فاصله بین "فایل:" و Choose file */
+        }
+
+        .form-row.field-file label{
+            margin: 0 !important;
+            padding: 0 !important;
+            white-space: nowrap;
+        }
+
+        .form-row.field-file input[type="file"]{
+            margin: 0 !important;
+        }
+    </style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">خانه</a>
+    › <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+    › <a href="{% url 'admin:accounts_profile_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+    › {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    <form method="post" enctype="multipart/form-data" novalidate id="upload-form">
+    {% csrf_token %}
+
+    <div>
+        <fieldset class="module aligned">
+            <h2>اطلاعات فایل</h2>
+
+            <div class="form-row field-file">
+                <div>
+                    {{ form.file.errors }}
+                    <label class="required" for="{{ form.file.id_for_label }}">فایل:</label>
+                    {{ form.file }}
+                </div>
+
+                {% if form.file.help_text %}
+                <div class="help">{{ form.file.help_text|safe }}</div>
+                {% endif %}
+            </div>
+        </fieldset>
+
+        <div class="submit-row">
+            <input type="submit"
+                   value="آپلود و پردازش"
+                   class="default"
+                   id="submit-btn">
+
+            <a href="../" class="button">انصراف و بازگشت</a>
+        </div>
+    </div>
+</form>
+
+<div id="loading"
+     style="display:none; margin-top:20px; padding:12px; background:#fffbe6; border:1px solid #ffe58f;">
+    ⏳ در حال پردازش فایل اکسل... لطفاً صبر کنید
+</div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const form = document.getElementById("upload-form");
+    const loading = document.getElementById("loading");
+    const submitBtn = document.getElementById("submit-btn");
+
+    form.addEventListener("submit", function (e) {
+
+        e.preventDefault();
+
+        loading.style.display = "block";
+
+        submitBtn.disabled = true;
+        submitBtn.value = "در حال پردازش...";
+
+        setTimeout(function () {
+            form.submit();
+        }, 100);
+    });
+
+});
+</script>
+{% endblock %}

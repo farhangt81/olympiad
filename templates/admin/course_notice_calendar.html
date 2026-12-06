@@ -1,0 +1,301 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<div class="module">
+
+    <div class="calendar-toolbar" style="display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap;">
+        <a class="button" href="{{ add_url }}">+ افزودن کلاس</a>
+        <a class="button" href="../">بازگشت به لیست</a>
+
+        <span style="opacity:.7;">|</span>
+
+        <a class="button {% if view_mode == 'month' %}default{% endif %}" href="{{ month_url }}">Month</a>
+        <a class="button {% if view_mode == 'week' %}default{% endif %}" href="{{ week_url }}">Week</a>
+        <a class="button {% if view_mode == 'day' %}default{% endif %}" href="{{ day_url }}">Day</a>
+        {% if view_mode == "week" %}
+          <strong style="margin-inline-start:8px;">{{ week_range_label }}</strong>
+          <span style="opacity:.7;">|</span>
+          <a class="button" href="{{ prev_week_url }}">▶ هفته قبل</a>
+          <a class="button" href="{{ this_week_url }}">این هفته</a>
+          <a class="button" href="{{ next_week_url }}">هفته بعد ◀</a>
+        {% elif view_mode == "day" %}
+            <span style="opacity:.7;">|</span>
+            <a class="button" href="{{ prev_day_url }}">▶ روز قبل</a>
+            <a class="button" href="{{ today_url }}">امروز</a>
+            <a class="button" href="{{ next_day_url }}">روز بعد ◀</a>
+        {% endif %}
+        <form method="get" style="display:inline-flex; gap:8px; align-items:center; margin:0; flex-wrap:wrap;">
+            <input type="hidden" name="view" value="{{ view_mode }}">
+            {% if view_mode == "day" %}
+                <input type="hidden" name="date" value="{{ selected_date_iso }}">
+            {% elif view_mode == "week" %}
+              <input type="hidden" name="week" value="{{ week_start_iso }}">
+            {% elif view_mode == "month" %}
+              <input type="hidden" name="jy" value="{{ jy }}">
+              <input type="hidden" name="jm" value="{{ jm }}">
+            {% endif %}
+
+            <label style="opacity:.8;">کلاس:</label>
+            <select name="course" onchange="this.form.submit()">
+                <option value="">همه</option>
+                {% for c in course_options %}
+                <option value="{{ c.id }}" {% if selected_course == c.id|stringformat:"s" %}selected{% endif %}>{{ c }}</option>
+                {% endfor %}
+                </select>
+
+                <label style="opacity:.8;">المپیاد:</label>
+                <select name="olympiad" onchange="this.form.submit()">
+                    <option value="">همه</option>
+                    {% for o in olympiad_options %}
+                    <option value="{{ o.id }}" {% if selected_olympiad == o.id|stringformat:"s" %}selected{% endif %}>{{ o }}</option>
+                    {% endfor %}
+                </select>
+
+                {% if selected_course or selected_olympiad %}
+                    <a class="button" href="{{ clear_filters_url }}">پاک کردن فیلتر</a>
+                {% endif %}
+        </form>
+    </div>
+
+  <style>
+    .cal-wrap{ direction: rtl; }
+
+    .cal-scroll{
+      border:1px solid var(--hairline-color);
+      border-radius: 12px;
+      overflow: auto;
+      max-height: calc(100vh - 220px);
+      background: var(--body-bg);
+    }
+
+    /* ✅ گوگلی: یک جدول گرید ثابت */
+    .cal-grid{
+      display:grid;
+      grid-template-columns: 86px repeat({{ week|length }}, minmax(260px, 1fr));
+      min-width: calc(86px + ({{ week|length }} * 260px));
+      background: var(--body-bg);
+    }
+
+    /* header row */
+    .head{
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--body-bg);
+      border-bottom:1px solid var(--hairline-color);
+      padding:10px 8px;
+      font-weight:700;
+      text-align:center;
+      white-space: nowrap;
+    }
+
+    /* ستون زمان sticky */
+    .time-head{
+      position: sticky;
+      top: 0;
+      right: 0; /* RTL */
+      z-index: 50;
+      border-left:1px solid var(--hairline-color);
+      background: var(--body-bg);
+    }
+
+    .time-col{
+      position: sticky;
+      right: 0; /* RTL */
+      z-index: 20;
+      border-left:1px solid var(--hairline-color);
+      background: var(--darkened-bg);
+    }
+
+    .time-slot{
+      height: 60px;
+      display:flex;
+      align-items:flex-start;
+      justify-content:flex-start;
+      padding:6px 8px;
+      box-sizing:border-box;
+      font-size:12px;
+      opacity:.9;
+      white-space: nowrap;
+
+      border-bottom:1px solid var(--hairline-color);
+    }
+
+    /* روزها */
+    .day-head{
+      border-left:1px solid var(--hairline-color);
+    }
+
+    .day-col{
+      border-left:1px solid var(--hairline-color);
+      background: var(--body-bg);
+      min-width: 260px;
+    }
+
+    /* ✅ بدنه‌ی روز: خطوط ساعت دقیق مثل ستون زمان */
+    .day-body{
+      position: relative;
+      height: calc({{ hours|length|add:"-1" }} * 60px);
+      min-height: 780px;
+
+      background-image:
+        repeating-linear-gradient(
+          to bottom,
+          transparent,
+          transparent 59px,
+          var(--hairline-color) 60px
+        );
+    }
+
+    /* ✅ هایلایت امروز مثل گوگل */
+    .today-head{
+      background: rgba(30,144,255,0.10);
+    }
+    .today-col{
+      background: rgba(30,144,255,0.05);
+    }
+
+    /* event به صورت لینک کامل */
+    .event{
+      position:absolute;
+      border:1px solid var(--hairline-color);
+      border-radius: 10px;
+      padding:6px;
+      box-sizing:border-box;
+      background: var(--darkened-bg);
+      overflow:hidden;
+      font-size: 12px;
+      color: #ffffff !important; 
+      text-decoration: none;
+      display:block;
+    }
+    .event:hover{ filter: brightness(0.97); }
+
+    .event-title{ font-weight:700; }
+    .event-meta{ margin-top:4px; line-height:1.4; opacity:.95; }
+    .day-link{
+    color: inherit;
+    text-decoration: none;
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 8px;
+    }
+
+    .day-link:hover{
+    background: rgba(30,144,255,0.10);
+    }
+    
+    /* 🔴 current time line */
+    .now-line{
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 0;
+      border-top: 2px solid #e53935;   /* Google red */
+      z-index: 40;
+      pointer-events: none;
+    }
+
+    /* little red circle at time axis */
+    .now-dot{
+      position: absolute;
+      right: -5px;   /* near time column (RTL) */
+      top: -5px;
+      width: 10px;
+      height: 10px;
+      background: #e53935;
+      border-radius: 50%;
+    }
+
+    /* time label (optional, like 14:37) */
+    .now-label{
+      position: absolute;
+      right: 12px;
+      top: -9px;
+      font-size: 11px;
+      color: #e53935;
+      background: var(--body-bg);
+      padding: 0 4px;
+    }
+  </style>
+
+  <div class="cal-wrap">
+    <div class="cal-scroll">
+      <div class="cal-grid">
+
+        <!-- header row -->
+        <div class="head time-head">زمان</div>
+        {% for day in week %}
+          <div class="head day-head {% if day.date == today_gdate %}today-head{% endif %}">
+            {% if view_mode == "week" %}
+                <a class="day-link" href="?view=day&date={{ day.date|date:'Y-m-d' }}{% if base_qs %}&{{ base_qs }}{% endif %}">
+                    {{ day.day_name }}
+                    <div style="font-weight:400; font-size:12px; opacity:.8;">{{ day.date_label_shamsi }}</div>
+                </a>
+            {% else %}
+                {{ day.day_name }}
+                <div style="font-weight:400; font-size:12px; opacity:.8;">{{ day.date_label_shamsi }}</div>
+                {% comment %} {% if day.date == today_gdate %}
+                    <span style="font-size:12px; opacity:.8;">(امروز)</span>
+                {% endif %} {% endcomment %}
+            {% endif %}
+          </div>
+        {% endfor %}
+
+        <!-- time column -->
+        <div class="time-col">
+          {% for h in hours %}
+            <div class="hour-row" data-hour="{{ h }}"></div>
+            <div class="time-slot">{{ h }}:00</div>
+          {% endfor %}
+        </div>
+
+        <!-- day columns -->
+        {% for day in week %}
+          <div class="day-col {% if day.date == today_gdate %}today-col{% endif %}">
+            <div class="day-body">
+              {% if show_now_line and day.date == today_gdate %}
+                <div class="now-line" style="top: {{ now_top_pct }}%;">
+                  <div class="now-dot"></div>
+                  <div class="now-label">{{ now_time_label }}</div>
+                </div>
+              {% endif %}
+              {% for ev in day.events %}
+                <a class="event"
+                   href="{{ ev.url }}"
+                   style="
+                     background: {{ ev.bg }};
+                     top: {{ ev.top_pct }}%;
+                     height: {{ ev.height_pct }}%;
+                     left: calc({{ ev.left_pct }}% + 6px);
+                     width: calc({{ ev.width_pct }}% - 12px);
+                   ">
+                  <div class="event-title">{{ ev.label_time }}</div>
+                  <div class="event-meta">
+                    {{ ev.obj.course }} — {{ ev.obj.olympiad }}<br>
+                    استاد: {{ ev.obj.teacher }} | تعداد زنگ: {{ ev.obj.number_of_period }} | مبحث: {{ ev.obj.topic }}
+                  </div>
+                </a>
+              {% endfor %}
+            </div>
+          </div>
+        {% endfor %}
+
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    var now = new Date();
+    var hour = now.getHours();
+
+    var row = document.querySelector('.hour-row[data-hour="' + hour + '"]');
+    if (row) {
+        row.scrollIntoView({behavior: 'smooth', block: 'center'});
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,332 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrahead %}
+{{ block.super }}
+<script src="{% static 'admin/js/vendor/jquery/jquery.js' %}"></script>
+{{ form.media }}
+{% endblock %}
+
+{% block content %}
+<style>
+    /* ✅ more vertical space between fields (admin-like but looser) */
+  .occ-wrap fieldset.module.aligned .form-row{
+    padding-top: 14px;
+  }
+
+  /* ✅ a bit more space under labels and between label/input */
+  .occ-wrap fieldset.module.aligned label{
+    margin-bottom: 6px;
+    display: inline-block;
+  }
+
+  /* ✅ extra spacing between the two columns in your flex rows */
+  .occ-wrap .field-starts_at > div,
+  .occ-wrap .field-teacher > div{
+    row-gap: 14px;
+  }
+
+  /* optional: add some space between the main blocks */
+  .occ-wrap fieldset.module{
+    margin-bottom: 18px;
+  }
+  details.admin-collapse{
+    margin-top: 18px;
+  }
+  .occ-wrap{ max-width: 920px; }
+
+  /* Make top links look like default admin object-tools */
+  .object-tools{
+    margin: 0 0 12px 0 !important;
+  }
+  .object-tools li a{
+    border-radius: 4px;
+  }
+
+  .occ-title{ margin: 0 0 10px 0; }
+
+  .occ-meta{
+    margin-bottom:14px;
+    line-height:1.9;
+    opacity:.92;
+  }
+
+  .badge{
+    display:inline-block;
+    padding:6px 10px;
+    border-radius:10px;
+    font-weight:700;
+    margin-top:8px;
+  }
+  .badge-danger{
+    color:#b71c1c;
+    background:rgba(229,57,53,.10);
+    border:1px solid rgba(229,57,53,.25);
+  }
+  .badge-info{
+    color:#0d47a1;
+    background:rgba(30,136,229,.10);
+    border:1px solid rgba(30,136,229,.25);
+  }
+
+  .actions-row{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-top:14px;
+    align-items:center;
+  }
+
+  .danger-zone{
+    margin-top:14px;
+    padding-top:12px;
+    border-top:1px solid var(--hairline-color);
+  }
+
+  /* ===== Collapsible admin-like fieldset ===== */
+  details.admin-collapse{
+    margin-top:14px;
+  }
+
+  details.admin-collapse > summary{
+    list-style:none;
+    cursor:pointer;
+    user-select:none;
+  }
+  details.admin-collapse > summary::-webkit-details-marker{
+    display:none;
+  }
+
+  /* Summary bar looks like admin fieldset h2 */
+  .admin-summary-bar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+
+    padding: 10px 12px;
+    border: 1px solid var(--hairline-color);
+    border-radius: 4px;
+    background: var(--darkened-bg);
+    font-weight: 700;
+    font-size: 13px;
+  }
+
+  .chev{
+    font-size: 14px;
+    opacity:.75;
+    transform: rotate(0deg);
+    transition: transform .15s ease;
+  }
+  details.admin-collapse[open] .chev{
+    transform: rotate(180deg);
+  }
+
+  /* Body looks like admin module content */
+  .admin-collapse-body{
+    border: 1px solid var(--hairline-color);
+    border-top: 0;
+    border-radius: 0 0 4px 4px;
+    padding: 12px;
+    background: var(--body-bg);
+  }
+
+  .move-grid{
+    display:flex;
+    gap:12px;
+    flex-wrap:wrap;
+    align-items:flex-end;
+  }
+  .move-grid input[type="text"]{ width: 240px; }
+  .hint{
+    color: var(--body-quiet-color);
+    font-size: 12px;
+    margin-top: 4px;
+    line-height: 1.6;
+  }
+  .occ-divider{
+  margin: 12px 0;
+  border-top: 1px solid var(--hairline-color);
+}
+/* only action buttons area */
+.occ-wrap .submit-row .button,
+.occ-wrap .actions-row .button,
+.occ-wrap .actions-row a.button{
+  padding: 6px 14px !important;
+  line-height: 1.6 !important;
+}
+.occ-wrap .field-course_link input[type="url"] {
+  width: min(100%, 650px);
+  direction: ltr;
+  text-align: left;
+}
+</style>
+
+<div class="module occ-wrap">
+
+  <ul class="object-tools">
+    <li><a href="{{ back_url }}">بازگشت به تقویم</a></li>
+    <li><a href="{{ series_change_url }}">ویرایش سری (All events)</a></li>
+  </ul>
+
+  <h1 class="occ-title">
+    جلسه‌ی کلاس — {{ occ_date_shamsi }}
+  </h1>
+
+  <div class="occ-meta">
+    <div><strong>کلاس:</strong> {{ series.course }} {% if series.olympiad %}— {{ series.olympiad }}{% endif %}</div>
+    <div><strong>سری:</strong> #{{ series.id }} {% if series.repeat_weekly %}(تکرار هفتگی){% else %}(بدون تکرار){% endif %}</div>
+
+    {% if series.repeat_weekly and series.repeat_until %}
+      <div><strong>تکرار تا:</strong> {{ repeat_until_shamsi }}</div>
+    {% endif %}
+
+    {% if is_deleted %}
+      <div class="badge badge-danger">این جلسه حذف شده است.</div>
+    {% elif is_moved %}
+      <div class="badge badge-info">
+        این جلسه جابجا شده است
+        {% if moved_from_date_shamsi %}(از {{ moved_from_date_shamsi }}){% endif %}
+      </div>
+    {% elif has_override %}
+      <div class="badge badge-info">این جلسه ویرایش اختصاصی دارد.</div>
+    {% endif %}
+  </div>
+
+  <form method="post">
+    {% csrf_token %}
+    {% comment %} {{ form.media }} {% endcomment %}
+
+    <fieldset class="module aligned">
+        <h2>اطلاعات جلسه</h2>
+
+        <div class="form-row field-topic">
+          <div>
+            <label for="{{ form.topic.id_for_label }}">مبحث</label>
+            {{ form.topic }}
+            {{ form.topic.errors }}
+          </div>
+        </div>
+
+        <div class="form-row field-course_link">
+          <div>
+            <label for="{{ form.course_link.id_for_label }}">
+              {{ form.course_link.label }}
+            </label>
+        
+            {{ form.course_link }}
+            {{ form.course_link.errors }}
+        
+            {% if form.course_link.help_text %}
+              <p class="help">{{ form.course_link.help_text }}</p>
+            {% endif %}
+        
+            {% if merged.course_link %}
+              <p style="margin-top:8px;">
+                <a
+                  class="button"
+                  href="{{ merged.course_link }}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  باز کردن لینک کلاس
+                </a>
+              </p>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="form-row field-starts_at field-ends_at">
+          <div style="display:flex; gap:18px; flex-wrap:wrap; align-items:flex-end;">
+            
+            <div>
+              <label for="{{ form.starts_at.id_for_label }}">زمان شروع</label>
+              {{ form.starts_at }}
+              {{ form.starts_at.errors }}
+            </div>
+
+            <div>
+              <label for="{{ form.ends_at.id_for_label }}">زمان پایان</label>
+              {{ form.ends_at }}
+              {{ form.ends_at.errors }}
+            </div>
+
+          </div>
+        </div>
+
+        <div class="form-row field-teacher field-number_of_period">
+          <div style="display:flex; gap:18px; flex-wrap:wrap; align-items:flex-end;">
+            
+            <div>
+              <label for="{{ form.teacher.id_for_label }}">استاد</label>
+              {{ form.olympiad }}
+              {{ form.teacher }}
+              {{ form.teacher.errors }}
+            </div>
+
+            <div>
+              <label for="{{ form.number_of_period.id_for_label }}">تعداد زنگ</label>
+              {{ form.number_of_period }}
+              {{ form.number_of_period.errors }}
+            </div>
+
+          </div>
+        </div>
+    </fieldset>
+
+    <fieldset class="module aligned" id="move-fieldset">
+        <h2>جابجایی تاریخ (فقط همین جلسه)</h2>
+
+        <div class="form-row field-new_date_jalali">
+            <div>
+            <label for="id_new_date_jalali">تاریخ جدید (شمسی)</label>
+            <input id="id_new_date_jalali"
+                    type="text"
+                    name="new_date_jalali"
+                    placeholder="مثال: 1404/08/10"
+                    class="vTextField"
+                    style="width: 16em;">
+            <p class="help">این کار فقط همین جلسه را جابجا می‌کند و تاریخ‌های دیگر تغییر نمی‌کنند.</p>
+            </div>
+        </div>
+
+        <div class="submit-row" style="margin:0; padding:0; border:0; background:transparent;">
+            <button class="button" type="submit" name="action" value="move_this"
+                    onclick="return confirm('تاریخ این جلسه تغییر کند؟');">
+            تغییر تاریخ همین جلسه
+            </button>
+        </div>
+    </fieldset>
+
+    <div class="occ-divider"></div>
+
+    <div class="actions-row">
+      <button class="button" type="submit" name="action" value="edit_this">
+        ویرایش فقط همین جلسه
+      </button>
+
+      <button class="button" type="submit" name="action" value="edit_following">
+        ویرایش این جلسه و جلسات بعدی
+      </button>
+    </div>
+
+    <div class="danger-zone actions-row">
+      <button class="button" type="submit" name="action" value="delete_this"
+              onclick="return confirm('این جلسه حذف شود؟ (فقط همین تاریخ)');">
+        حذف فقط همین جلسه
+      </button>
+
+      <a class="button" href="{{ series_delete_url }}"
+         onclick="return confirm('کل سری حذف شود؟');">
+        حذف کل سری
+      </a>
+    </div>
+  </form>
+  {% if form.non_field_errors %}
+  <div class="errornote">
+    {{ form.non_field_errors }}
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

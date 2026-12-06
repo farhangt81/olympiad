@@ -1,0 +1,165 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<div class="module">
+
+  <div class="calendar-toolbar" style="display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap;">
+    <a class="button" href="{{ add_url }}">+ افزودن کلاس</a>
+    <a class="button" href="../">بازگشت</a>
+    <span style="opacity:.7;">|</span>
+
+    <a class="button default" href="{{ month_url }}">Month</a>
+    <a class="button" href="{{ week_url }}">Week</a>
+    <a class="button" href="{{ day_url }}">Day</a>
+
+    <span style="opacity:.7;">|</span>
+    <a class="button" href="{{ prev_month_url }}">▶ ماه قبل</a>
+    <a class="button" href="{{ this_month_url }}">این ماه</a>
+    <a class="button" href="{{ next_month_url }}">ماه بعد ◀</a>
+
+    <strong style="font-size: 20px; margin-inline-start:8px;">{{ month_title_shamsi }}</strong>
+
+    <form method="get" style="display:inline-flex; gap:8px; align-items:center; margin:0; flex-wrap:wrap;">
+      <input type="hidden" name="view" value="month">
+      <input type="hidden" name="jy" value="{{ jy }}">
+      <input type="hidden" name="jm" value="{{ jm }}">
+      <label style="opacity:.8;">کلاس:</label>
+      <select name="course" onchange="this.form.submit()">
+        <option value="">همه</option>
+        {% for c in course_options %}
+          <option value="{{ c.id }}" {% if selected_course == c.id|stringformat:"s" %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+
+      <label style="opacity:.8;">المپیاد:</label>
+      <select name="olympiad" onchange="this.form.submit()">
+        <option value="">همه</option>
+        {% for o in olympiad_options %}
+          <option value="{{ o.id }}" {% if selected_olympiad == o.id|stringformat:"s" %}selected{% endif %}>{{ o }}</option>
+        {% endfor %}
+      </select>
+
+      {% if selected_course or selected_olympiad %}
+        <a class="button" href="{{ clear_filters_url }}">پاک کردن فیلتر</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <style>
+    .month-scroll{
+        border:1px solid var(--hairline-color);
+        border-radius: 12px;
+        background: var(--body-bg);
+
+        /* ✅ هر دو اسکرول روی یک container */
+        overflow: auto; 
+        max-height: calc(100vh - 260px);
+        max-width: 100%;
+
+        /* اختیاری: smooth در برخی مرورگرها */
+        -webkit-overflow-scrolling: touch;
+    }
+    .month-grid{
+        display:grid;
+        grid-template-columns: repeat(7, minmax(150px, 1fr));
+        min-width: 1050px;
+        background: var(--body-bg);
+        direction: rtl;
+    }
+    .month-head{
+        padding:10px;
+        font-weight:700;
+        text-align:center;
+        border-left:1px solid var(--hairline-color);
+        background: var(--darkened-bg);
+        position: sticky;
+        top: 0;
+        z-index: 20;
+    }
+    .cell{
+        min-height: 140px;
+        border-top:1px solid var(--hairline-color);
+        border-left:1px solid var(--hairline-color);
+        padding:8px;
+        box-sizing:border-box;
+        position:relative;
+    }
+    .muted{ opacity:.45; }
+    .today{
+        outline: 2px solid rgba(30,144,255,0.25);
+        outline-offset: -2px;
+        background: rgba(30,144,255,0.05);
+    }
+    .date-top{
+        display:flex;
+        justify-content:space-between;
+        align-items:center;
+        font-weight:700;
+        margin-bottom:6px;
+    }
+    .day-cell-link{
+        color: inherit;
+        text-decoration: none;
+    }
+    .day-cell-link:hover{
+        text-decoration: underline;
+    }
+    .ev{
+        display:block;
+        border:1px solid var(--hairline-color);
+        border-radius: 8px;
+        padding:4px 6px;
+        margin-bottom:6px;
+        text-decoration:none;
+        color:inherit;
+        background: var(--darkened-bg);
+        font-size: 12px;
+        color: #ffffff !important; 
+        overflow:hidden;
+        white-space:nowrap;
+        text-overflow: ellipsis;
+    }
+    .more{
+        font-size:12px;
+        opacity:.75;
+    }
+  </style>
+
+  <div class="month-scroll">
+    <div class="month-grid">
+        <div class="month-head">شنبه</div>
+        <div class="month-head">یکشنبه</div>
+        <div class="month-head">دوشنبه</div>
+        <div class="month-head">سه‌شنبه</div>
+        <div class="month-head">چهارشنبه</div>
+        <div class="month-head">پنج‌شنبه</div>
+        <div class="month-head">جمعه</div>
+
+        {% for row in weeks %}
+        {% for day in row %}
+            <div class="cell {% if not day.is_current_month %}muted{% endif %} {% if day.is_today %}today{% endif %}">
+            <div class="date-top">
+                <a class="day-cell-link"
+                    href="?view=day&date={{ day.date|date:'Y-m-d' }}{% if base_qs %}&{{ base_qs }}{% endif %}">
+                    <span>{{ day.date_label_shamsi }}</span>
+                </a>
+            </div>
+
+            {% for ev in day.events %}
+            <a class="ev"
+                href="{{ ev.url }}"
+                style="background: {{ ev.bg }};">
+                {{ ev.obj.starts_at|time:"H:i" }} —  {{ ev.obj.ends_at|time:"H:i" }} {{ ev.obj.course }} / {{ ev.obj.olympiad }}
+            </a>
+            {% endfor %}
+
+            {% if day.more_count %}
+                <div class="more">+{{ day.more_count }} مورد دیگر</div>
+            {% endif %}
+            </div>
+        {% endfor %}
+        {% endfor %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}

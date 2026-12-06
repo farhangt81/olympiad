@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div style="padding: 0 25px;">
+<h2>دوره های شما</h2>
+
+{% for course, data in course_files.items %}
+
+<div class="course-card">
+
+    <div onclick="toggleCourse('course{{ forloop.counter }}')" class="course-header">
+        ▶ {{ course }}
+    </div>
+
+    <div id="course{{ forloop.counter }}" class="course-files">
+        {% if data.important_files %}
+        <h3>فایل‌های مهم</h3>
+        <ul class="file-list">
+        {% for file in data.important_files %}
+            <li class="important-file-item">
+                <span class="session-number">
+                    فایل {{ file.number_of_file }}
+                </span>
+
+                <span class="session-topic">
+                    عنوان : {{ file.title }}
+                </span>
+
+                <a class="download-btn" href="{{ file.file.url }}" target="_blank">
+                    دانلود فایل
+                </a>                
+            </li>
+        {% endfor %}
+        </ul>
+        {% endif %}
+        <h3>جلسات</h3>
+        <ul class="file-list">
+        {% for file in data.sessions %}
+            <li class="file-item">
+                <span class="session-number">
+                    {{ file.title }}
+                </span>
+
+                <span class="session-date">
+                    {{ file.shamsi_date }}
+                </span>
+
+                <span class="session-topic">
+                    مبحث : {{ file.section }}
+                </span>
+
+                <span class="session-teacher">
+                    استاد {{ file.teacher }}
+                </span>                
+
+                <span class="session-topic">
+                    موضوع : {{ file.topic }}
+                </span>
+
+                <span class="session-video">
+                    {% if file.video_status == "editing" %}
+                        ویدیو تو راهه!
+                    {% else %}
+                        برو ببینش!
+                    {% endif %}
+                </span>
+
+                {% if file.lecture_note %}
+                    <a class="download-btn" href="{{ file.lecture_note.url }}" target="_blank">
+                        دانلود جزوه
+                    </a>
+                {% else %}
+                    {% if file.lecture_note_not_exist %}
+                        <span class="file-missing">
+                            بی جزوه!
+                        </span>
+                    {% else %}
+                        <span class="file-pending">
+                            جزوه تو راهه!
+                        </span>
+                    {% endif %}
+                {% endif %}
+
+                {% if file.practice %}
+                    <a class="download-btn" href="{{ file.practice.url}}" target="_blank">
+                        دانلود تمرین
+                    </a>
+                {% else %}
+                    {% if file.practice_not_exist %}
+                        <span class="file-missing">
+                            بی تمرین!
+                        </span>
+                    {% else %}
+                        <span class="file-pending">
+                            تمرین تو راهه!
+                        </span>
+                    {% endif %}
+                {% endif %}                
+            </li>
+        {% endfor %}
+        </ul>
+
+    </div>
+
+</div>
+
+
+{% empty %}
+<p>جلسه‌ای برای شما ثبت نشده است.</p>
+{% endfor %}
+
+</div>
+
+
+<script>
+function toggleCourse(id){
+    const el = document.getElementById(id)
+    el.style.display = (el.style.display === "none") ? "block" : "none"
+}
+</script>
+{% endblock body %}

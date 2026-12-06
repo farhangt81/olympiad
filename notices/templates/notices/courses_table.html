@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block body %}
+    {% load static %}
+    <div class="logo_container">
+        <div class="logo_card">
+            <img src={% static "logo/logo.png" %} alt="لوگو طلایی‌ها" class="logo">
+        </div>
+    </div>
+    <div class="container" style="overflow-x:auto;">
+        <table class="table1">
+            <thead class="table-light">
+                <tr>
+                    <th>شنبه</th>
+                    <th>یکشنبه</th>
+                    <th>دوشنبه</th>
+                    <th>سه‌شنبه</th>
+                    <th>چهارشنبه</th>
+                    <th>پنج‌شنبه</th>
+                    <th>جمعه</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in table %}
+                    <tr>
+                        {% for notice in row %}
+                            <td>
+                                {% if notice %}
+                                    کلاس {{ notice.course }} {{ notice.olympiad }}
+                                {% endif %}
+                                <br>
+                                {% if notice.starts_at %}
+                                    <small class="time">از {{ notice.starts_at }} تا {{ notice.ends_at }} ({{ notice.number_of_period }} زنگ)</small>
+                                {% endif %}
+                                <br>
+                                {% if notice.teacher %}
+                                  <small class="teacher"> با استاد {{ notice.teacher }}</small>
+                                {% endif %}
+                                <br>
+                                {% if notice.topic %}
+                                    <small>مبحث: {{ notice.topic }} </small>
+                                {% endif %}
+                            </td>
+                        {% endfor %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+{% endblock body %}
