@@ -5,27 +5,14 @@ from django.core.exceptions import SuspiciousFileOperation
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from rest_framework import serializers
-from rest_framework.decorators import action
 from rest_framework.exceptions import APIException
 from rest_framework.parsers import JSONParser, MultiPartParser
-from rest_framework.response import Response
 
-from accounts.autocomplete import teacher_choices
-from olympiad.staff import StaffChoicePermission, StaffSerializer, StaffViewSet
-from .models import Course, ImportantFile, Olympiad, Session
+from olympiad.staff import StaffSerializer, StaffViewSet
+from .models import Course, ImportantFile, Session
+from .staff_choices import CourseChoicesMixin, TeacherChoicesMixin, filter_id
 from .storage import STORAGE_ERRORS, discard_new_file
-from .validation import format_jalali_date, parse_jalali_date
-
-
-class JalaliDateField(serializers.Field):
-    def to_internal_value(self, value):
-        try:
-            return parse_jalali_date(str(value))
-        except (ValueError, OverflowError) as exc:
-            raise serializers.ValidationError("تاریخ شمسی معتبر وارد کنید (مثال: ۱۴۰۴/۰۷/۰۱).") from exc
-
-    def to_representation(self, value):
-        return format_jalali_date(value)
+from .validation import JalaliDateField, format_jalali_date
 
 
 class MaterialSerializer(StaffSerializer):
@@ -98,23 +85,9 @@ class UploadUnavailable(APIException):
     default_detail = "بارگذاری تکمیل نشد. دوباره تلاش کنید."
 
 
-def filter_id(raw_value, field):
-    try:
-        return serializers.IntegerField(min_value=1, max_value=2**63 - 1).run_validation(raw_value)
-    except serializers.ValidationError as exc:
-        raise serializers.ValidationError({field: exc.detail}) from exc
-
-
-class StaffMaterials(StaffViewSet):
+class StaffMaterials(CourseChoicesMixin, StaffViewSet):
     parser_classes = [JSONParser, MultiPartParser]
     search_fields = ("title", "course__name", "olympiad__name")
-
-    @action(detail=False, methods=["get"], permission_classes=[StaffChoicePermission])
-    def choices(self, request):
-        return Response({
-            "courses": Course.objects.order_by("-semester", "name", "pk").values("id", "name", "semester"),
-            "olympiads": Olympiad.objects.order_by("name", "pk").values("id", "name"),
-        })
 
     def get_queryset(self):
         rows = super().get_queryset()
@@ -182,7 +155,7 @@ class StaffImportantFiles(StaffMaterials):
     file_fields = ("file",)
 
 
-class StaffSessions(StaffMaterials):
+class StaffSessions(TeacherChoicesMixin, StaffMaterials):
     queryset = Session.objects.order_by("-date", "number_of_session", "pk")
     serializer_class = SessionSerializer
     file_fields = ("lecture_note", "practice")
@@ -206,11 +179,3 @@ class StaffSessions(StaffMaterials):
                     else:
                         raise serializers.ValidationError({name: "فیلتر نامعتبر است."})
         return rows
-
-    @action(detail=False, methods=["get"], permission_classes=[StaffChoicePermission])
-    def teachers(self, request):
-        subject = request.query_params.get("olympiad")
-        if subject:
-            subject = filter_id(subject, "olympiad")
-        rows = teacher_choices(subject, request.query_params.get("search"))
-        return self.get_paginated_response(self.paginate_queryset(rows.values("id", "name")))

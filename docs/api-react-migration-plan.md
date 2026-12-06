@@ -33,6 +33,10 @@ Staff can manage student profiles and teacher assignments in React. The single-r
 
 Phase 5 is implemented locally. The React and classic Excel imports use one transaction per workbook. They match student enrollments by existing login, course (name and semester), and olympiad. The importer reports ambiguous existing enrollments and invalid rows, preserves blank optional fields during updates, and records the staff actor on each change. Retrying an identical successful workbook produces an unchanged count. Production rollout remains separate.
 
+### Phase 6 progress
+
+Staff can open a Saturday-first weekly calendar at `/staff/calendar/`, create a one-off or weekly class with Jalali dates, and edit the details of one occurrence. The staff and student calendars share occurrence expansion. The editor identifies a moved session by its original date, checks for intervening changes, and records the actor in Django admin history. The classic editor remains available for cancellations, moves and restoration, changes to following occurrences or the whole series, series deletion, and course color settings.
+
 ## PostgreSQL and Docker release milestones
 
 Start these milestones after the Phase 1 baseline. Rehearse the database change with the legacy UI first so its results can be checked independently of the React rollout. Production cutover and deployment are separate release operations.

@@ -7,6 +7,7 @@ import Calendar from "./Calendar";
 import StaffNotices from "./StaffNotices";
 import StaffMaterials from "./StaffMaterials";
 import StaffRecords from "./StaffRecords";
+import StaffCalendar from "./StaffCalendar";
 import StaffCatalog from "./StaffCatalog";
 
 type Session = {
@@ -41,13 +42,14 @@ function Portal() {
   useEffect(() => {
     void inspect();
     const refresh = () => { if (!document.hidden) void inspect(); };
-    window.addEventListener("pageshow", refresh);
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
+    window.addEventListener("pageshow", restore);
     document.addEventListener("visibilitychange", refresh);
     const timer = window.setInterval(refresh, 60_000);
     return () => {
       ++generation.current;
       clearInterval(timer);
-      window.removeEventListener("pageshow", refresh);
+      window.removeEventListener("pageshow", restore);
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [inspect]);
@@ -121,6 +123,7 @@ function Portal() {
   </div>;
 }
 
+const schedule = document.getElementById("staff-schedule");
 const calendar = document.getElementById("calendar-window");
 const records = document.getElementById("staff-records");
 const materials = document.getElementById("staff-materials");
@@ -128,7 +131,8 @@ const publishing = document.getElementById("staff-publishing");
 const catalog = document.getElementById("staff-catalog");
 const screen = root.dataset.screen as Screen | undefined;
 const app = screen ? <ContentPage screen={screen} /> : <Portal />;
-createRoot(root).render(records ? <StaffRecords config={JSON.parse(records.textContent!)} />
+createRoot(root).render(schedule ? <StaffCalendar config={JSON.parse(schedule.textContent!)} />
+  : records ? <StaffRecords config={JSON.parse(records.textContent!)} />
   : materials ? <StaffMaterials config={JSON.parse(materials.textContent!)} />
   : publishing ? <StaffNotices config={JSON.parse(publishing.textContent!)} />
   : catalog ? <StaffCatalog config={JSON.parse(catalog.textContent!)} />

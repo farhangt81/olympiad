@@ -34,6 +34,8 @@ def occurrence_dates(series, start, end):
 def occurrence(series, original, effective, change=None):
     moved = isinstance(change, CourseNoticeMove)
     return SimpleNamespace(
+        version=(f"{series.updated_at.isoformat()}/{change._meta.model_name}/{change.pk}/{change.updated_at.isoformat()}"
+                 if change else series.updated_at.isoformat()),
         series_id=series.pk, original_date=original, occ_date=effective,
         course=series.course, olympiad=series.olympiad,
         starts_at=getattr(change, "starts_at", None) or series.starts_at,

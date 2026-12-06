@@ -14,7 +14,7 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from academics.models import Course, ImportantFile, Olympiad, Session
-from notices.models import Notice, TeacherNotice
+from notices.models import CourseNotice, Notice, TeacherNotice
 from olympiad.staff import capabilities
 from .models import Profile, Teacher
 
@@ -35,6 +35,7 @@ def session_data(request):
             if settings.REACT_PORTAL_ENABLED:
                 for model, route, label in [(Course, "staff_courses", "مدیریت کلاس‌ها"),
                                             (Olympiad, "staff_olympiads", "مدیریت المپیادها"),
+                                            (CourseNotice, "staff_calendar", "تقویم کلاس‌ها"),
                                             (Session, "staff_sessions", "مدیریت جلسات"),
                                             (ImportantFile, "staff_important_files", "مدیریت فایل‌های مهم"),
                                             (Profile, "staff_profiles", "پرونده‌های دانش‌پژوهان"),

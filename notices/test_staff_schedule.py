@@ -1,0 +1,120 @@
+from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
+from django.contrib.auth.models import Permission, User
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+
+from academics.models import Course, Olympiad
+from accounts.models import Profile, Teacher
+from .models import CourseNotice, CourseNoticeException, CourseNoticeMove, CourseNoticeOverride
+
+
+class StaffScheduleTests(TestCase):
+    interval = {"from": "2026-03-21", "to": "2026-04-05"}
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.staff = User.objects.create_user("scheduler", is_staff=True)
+        cls.student = User.objects.create_user("enrolled")
+        cls.course = Course.objects.create(name="Spring", semester=1405)
+        cls.subject = Olympiad.objects.create(name="Math")
+        cls.teacher = Teacher.objects.create(name="Instructor", user=User.objects.create_user("teacher"), olympiad=cls.subject)
+        Profile.objects.create(user=cls.student, course=cls.course, olympiad=cls.subject, national_code="0000000001")
+        cls.url = reverse("staff-schedule-list")
+
+    def setUp(self):
+        self.client.force_login(self.staff)
+        self.fields = {"topic": "Algebra", "teacher": self.teacher.pk, "starts_at": "09:00", "ends_at": "11:00",
+                       "course_link": "", "number_of_period": 2}
+        self.series = {**self.fields, "course": self.course.pk, "olympiad": self.subject.pk,
+                       "start_date_jalali": "۱۴۰۵/۰۱/۰۱"}
+
+    def grant(self, *actions):
+        perms = Permission.objects.filter(content_type__app_label="notices",
+                                          codename__in=[action + "_coursenotice" for action in actions])
+        self.staff.user_permissions.add(*perms)
+
+    def create(self, **fields):
+        return self.client.post(self.url, self.series | fields, content_type="application/json")
+
+    def events(self):
+        return self.client.get(self.url, self.interval).json()["events"]
+
+    def save(self, row, **fields):
+        url = reverse("staff-schedule-edit-occurrence", args=[row["seriesId"], row["originalDate"]])
+        return self.client.put(url, self.fields | {"version": row["version"]} | fields, content_type="application/json")
+
+    def test_weekly_series_single_change_and_conflict_recovery(self):
+        self.grant("add", "change")
+        response = self.create(repeat_weekly=True, repeat_until_jalali="۱۴۰۵/۰۱/۱۵")
+        self.assertEqual(response.status_code, 201, response.content)
+        first, middle, last = self.events()
+        self.assertEqual([r["date"] for r in (first, middle, last)], ["2026-03-21", "2026-03-28", "2026-04-04"])
+        self.assertEqual(self.save(middle, topic="Revision").status_code, 204)
+        self.assertEqual(self.save(middle, topic="Lost update").status_code, 409)
+        updated = self.events()[1]
+        self.assertEqual(self.save(updated, topic="Second revision", starts_at="08:30").status_code, 204)
+        self.assertEqual(CourseNotice.objects.get().created_by, self.staff)
+        override = CourseNoticeOverride.objects.get()
+        self.assertEqual((override.created_by, override.updated_by), (self.staff, self.staff))
+        self.assertEqual(list(LogEntry.objects.order_by("pk").values_list("action_flag", flat=True)), [ADDITION, CHANGE, CHANGE])
+        self.client.force_login(self.student)
+        rows = self.client.get(reverse("calendar_api"), self.interval).json()["events"]
+        self.assertEqual([row["topic"] for row in rows], ["Algebra", "Second revision", "Algebra"])
+        self.assertEqual(rows[1]["start"], "08:30:00")
+        self.assertNotIn("version", rows[1])
+
+    def test_legacy_move_and_null_course_preserve_identity(self):
+        self.grant("add", "change")
+        pk = self.create().json()["seriesId"]
+        CourseNotice.objects.filter(pk=pk).update(course=None)
+        original, = self.events()
+        move = CourseNoticeMove.objects.create(series_id=pk, original_date=original["date"], new_date="2026-04-02")
+        CourseNoticeException.objects.create(series_id=pk, date=original["date"])
+        self.assertEqual(self.save(original).status_code, 409)
+        arrival, = self.events()
+        self.assertIsNone(arrival["course"])
+        self.assertEqual((arrival["originalDate"], arrival["date"]), ("2026-03-21", "2026-04-02"))
+        self.assertEqual(self.save(arrival, topic="Moved lesson").status_code, 204)
+        move.refresh_from_db()
+        self.assertEqual((move.topic, move.updated_by), ("Moved lesson", self.staff))
+        self.assertFalse(CourseNoticeOverride.objects.exists())
+        move.delete()
+        self.assertEqual(self.save(arrival).status_code, 409)
+        self.assertEqual(self.events(), [])
+
+    @override_settings(REACT_PORTAL_ENABLED=True)
+    def test_permissions_links_csrf_and_fallback(self):
+        self.grant("add")
+        self.assertEqual(self.client.get(self.url, self.interval).status_code, 403)
+        self.assertEqual(self.client.get(reverse("staff-schedule-choices")).status_code, 200)
+        links = self.client.get(reverse("session_info")).json()["navigation"]
+        self.assertIn(reverse("staff_calendar"), [link["href"] for link in links])
+        with override_settings(REACT_PORTAL_ENABLED=False):
+            self.assertRedirects(self.client.get(reverse("staff_calendar")), reverse("admin:notices_coursenotice_add"),
+                                 fetch_redirect_response=False)
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(self.staff)
+        self.assertEqual(strict.post(self.url, self.series, content_type="application/json").status_code, 403)
+        csrf = strict.get(reverse("session_info")).json()["csrfToken"]
+        pk = strict.post(self.url, self.series, content_type="application/json", HTTP_X_CSRFTOKEN=csrf).json()["seriesId"]
+        update = reverse("staff-schedule-edit-occurrence", args=[pk, "2026-03-21"])
+        self.assertEqual(self.client.put(update).status_code, 403)
+        self.grant("change")
+        self.assertEqual(strict.put(update, self.fields, content_type="application/json").status_code, 403)
+        self.client.force_login(self.student)
+        for url in (self.url, reverse("staff_calendar"), reverse("staff-schedule-choices"), reverse("staff-schedule-teachers")):
+            self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.put(update).status_code, 403)
+
+    def test_invalid_series_fields_range_and_scoped_teacher(self):
+        self.grant("add", "view")
+        other = Teacher.objects.create(name="Other", user=User.objects.create_user("other"))
+        choices = self.client.get(reverse("staff-schedule-teachers"), {"olympiad": self.subject.pk}).json()["results"]
+        self.assertEqual([row["id"] for row in choices], [self.teacher.pk])
+        for fields in ({"starts_at": "11:00"}, {"course": None}, {"teacher": other.pk}, {"start_date_jalali": "bad"},
+                       {"repeat_weekly": True}, {"repeat_weekly": True, "repeat_until_jalali": "1404/12/29"},
+                       {"repeat_until_jalali": "1405/01/08"}, {"number_of_period": 0}, {"created_by": self.staff.pk}):
+            with self.subTest(fields=fields):
+                self.assertEqual(self.create(**fields).status_code, 400)
+        self.assertFalse(CourseNotice.objects.exists())
+        self.assertEqual(self.client.get(self.url, {"from": "2026-01-01", "to": "2026-04-01"}).status_code, 400)

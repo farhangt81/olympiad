@@ -1,0 +1,172 @@
+from datetime import date
+
+from django.conf import settings
+from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import IntegrityError, transaction
+from django.db.models import F
+from django.http import Http404
+from django.middleware.csrf import get_token
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
+from rest_framework import serializers, viewsets
+from rest_framework.decorators import action
+from rest_framework.permissions import BasePermission
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.exceptions import APIException
+from rest_framework.parsers import JSONParser
+from rest_framework.renderers import JSONRenderer
+from rest_framework.response import Response
+
+from academics.staff_choices import CourseChoicesMixin, TeacherChoicesMixin
+from academics.validation import JalaliDateField
+from olympiad.staff import StaffPagination, StaffPermission, StaffSerializer, capabilities
+from .calendar import occurrence
+from .calendar_api import calendar_payload, calendar_range
+from .calendar_page import calendar_window
+from .models import CourseNotice, CourseNoticeOverride
+
+
+@never_cache
+@login_required(login_url="login")
+def staff_calendar(request):
+    rights = capabilities(request.user, CourseNotice)
+    if not (rights["view"] or rights["add"]):
+        raise PermissionDenied
+    classic = reverse("admin:course_notice_calendar" if rights["view"] else "admin:notices_coursenotice_add")
+    if not settings.REACT_PORTAL_ENABLED:
+        return redirect(classic)
+    window = calendar_window({"view": "week", "date": request.GET.get("date")}, timezone.localdate())
+    config = {"window": window, "permissions": rights, "url": reverse("staff-schedule-list"),
+              "csrf": get_token(request), "classic": classic}
+    return render(request, "portal.html", {"schedule": config, "classic_url": classic})
+
+
+class ScheduleConflict(APIException):
+    status_code = 409
+    default_detail = "این جلسه تغییر کرده است. تقویم را تازه کنید و دوباره ویرایش کنید."
+
+
+class ClassFields(StaffSerializer):
+    number_of_period = serializers.IntegerField(min_value=1, max_value=32767)
+    topic = serializers.CharField(allow_blank=True, max_length=200)
+    course_link = serializers.URLField(allow_blank=True, max_length=200)
+
+    class Meta:
+        model = CourseNotice
+        fields = ["topic", "starts_at", "ends_at", "teacher", "number_of_period", "course_link"]
+
+    def validate(self, attrs):
+        if attrs["ends_at"] <= attrs["starts_at"]:
+            raise serializers.ValidationError({"ends_at": "زمان پایان باید بعد از شروع باشد."})
+        if attrs["course_link"] and not attrs["course_link"].lower().startswith(("https://", "http://")):
+            raise serializers.ValidationError({"course_link": "لینک کلاس باید با http یا https آغاز شود."})
+        subject = self.context.get("olympiad_id") or getattr(attrs.get("olympiad"), "pk", None)
+        teacher = attrs["teacher"]
+        if subject and teacher.olympiad_id != subject and teacher.pk != self.context.get("current_teacher_id"):
+            raise serializers.ValidationError({"teacher": "استاد باید در المپیاد انتخاب‌شده تدریس کند."})
+        return attrs
+
+
+class SeriesFields(ClassFields):
+    start_date_jalali = JalaliDateField(source="start_date")
+    repeat_until_jalali = JalaliDateField(source="repeat_until", required=False, allow_null=True)
+
+    class Meta(ClassFields.Meta):
+        fields = [*ClassFields.Meta.fields, "course", "olympiad", "start_date_jalali", "repeat_weekly", "repeat_until_jalali"]
+        extra_kwargs = {"course": {"required": True, "allow_null": False}}
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        weekly, until = attrs.get("repeat_weekly", False), attrs.get("repeat_until")
+        if weekly and (not until or until < attrs["start_date"]):
+            raise serializers.ValidationError({"repeat_until_jalali": "پایان تکرار باید در تاریخ شروع یا پس از آن باشد."})
+        if until and not weekly:
+            raise serializers.ValidationError({"repeat_until_jalali": "تاریخ پایان فقط برای تکرار هفتگی است."})
+        return attrs
+
+
+class OccurrenceFields(ClassFields):
+    version = serializers.CharField(write_only=True, max_length=200)
+
+    class Meta(ClassFields.Meta):
+        fields = [*ClassFields.Meta.fields, "version"]
+
+
+class CanEditOccurrence(BasePermission):
+    def has_permission(self, request, view):
+        return capabilities(request.user, CourseNotice)["change"]
+
+
+@method_decorator(never_cache, name="dispatch")
+class StaffSchedule(CourseChoicesMixin, TeacherChoicesMixin, viewsets.GenericViewSet):
+    queryset = CourseNotice.objects.all()
+    lookup_value_regex = r"[0-9]{1,19}"
+    serializer_class = SeriesFields
+    permission_classes = [StaffPermission]
+    pagination_class = StaffPagination
+    authentication_classes = [SessionAuthentication]
+    parser_classes = [JSONParser]
+    renderer_classes = [JSONRenderer]
+
+    def list(self, request):
+        start, end = calendar_range(request.query_params)
+        return Response(calendar_payload(self.queryset.all(), start, end, staff=True))
+
+    @transaction.atomic
+    def create(self, request):
+        form = SeriesFields(data=request.data)
+        form.is_valid(raise_exception=True)
+        series = form.save(created_by=request.user, updated_by=request.user)
+        LogEntry.objects.log_actions(request.user.pk, [series], ADDITION)
+        return Response({"seriesId": series.pk, "date": series.start_date}, status=201)
+
+    @action(detail=True, methods=["put"], permission_classes=[CanEditOccurrence],
+            url_path=r"occurrences/(?P<original_date>[0-9]{4}-[0-9]{2}-[0-9]{2})")
+    @transaction.atomic
+    def edit_occurrence(self, request, pk, original_date):
+        try:
+            original = date.fromisoformat(original_date)
+        except ValueError:
+            raise Http404
+        # Acquire a write lock before reading related changes, including on SQLite.
+        if not self.queryset.filter(pk=pk).update(updated_at=F("updated_at")):
+            raise Http404
+        series = self.get_object()
+        move = series.moves.select_for_update().filter(original_date=original).first()
+        if move:
+            change = move
+        else:
+            offset = (original - series.start_date).days
+            recurs = series.repeat_weekly and offset >= 0 and offset % 7 == 0 and (
+                series.repeat_until is None or original <= series.repeat_until)
+            if (original != series.start_date and not recurs) or series.exceptions.filter(date=original).exists():
+                raise ScheduleConflict()
+            change = series.overrides.select_for_update().filter(date=original).first()
+        current = occurrence(series, original, move.new_date if move else original, change)
+        form = OccurrenceFields(data=request.data, context={"current_teacher_id": current.teacher.pk,
+                                                            "olympiad_id": series.olympiad_id})
+        form.is_valid(raise_exception=True)
+        values = dict(form.validated_data)
+        if values.pop("version") != current.version:
+            raise ScheduleConflict()
+        if not values["topic"] and series.topic:
+            raise serializers.ValidationError({"topic": "مبحث این جلسه را وارد کنید."})
+        if change is None:
+            change = CourseNoticeOverride(series=series, date=original, created_by=request.user)
+        for key, value in values.items():
+            setattr(change, key, value)
+        change.updated_by = request.user
+        try:
+            with transaction.atomic():
+                change.save()
+        except IntegrityError:
+            if not current.has_override and series.overrides.filter(date=original).exists():
+                raise ScheduleConflict()
+            raise
+        LogEntry.objects.log_actions(request.user.pk, [series], CHANGE, change_message=f"ویرایش جلسه {original}")
+        return Response(status=204)

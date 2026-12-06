@@ -1,3 +1,4 @@
+import TeacherPicker from "./TeacherPicker";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Pager, readError, useStaffData, type Errors, type Page } from "./staffApi";
 import "./staff.css";
@@ -28,26 +29,6 @@ function Select({name, children, initial, required}: {
 }) {
   return <div><label htmlFor={"material-" + name}>{labels[name]}</label>
     <select name={name} id={"material-" + name} required={required} defaultValue={initial ?? ""}>{children}</select></div>;
-}
-
-function TeacherPicker({url, subject, initial}: { url: string; subject: string; initial: Choice | null }) {
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<Choice | null>(initial);
-  const params = new URLSearchParams({search, olympiad: subject, page: String(page)});
-  const {data, error} = useStaffData<Page<Choice>>(url + "teachers/?" + params);
-  const teachers = data?.results ?? [];
-  return <fieldset><legend>استاد جلسه</legend>
-    <label>جستجوی استاد<input type="search" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} /></label>
-    <label htmlFor="material-teacher">استاد</label><select name="teacher" id="material-teacher" required value={selected?.id ?? ""}
-      onChange={e => setSelected(teachers.find(item => item.id === Number(e.target.value)) ?? null)}>
-      <option value="">انتخاب کنید</option>
-      {selected && !teachers.some(t => t.id === selected.id) && <option value={selected.id}>{selected.name}</option>}
-      {options(teachers)}
-    </select>
-    {error && <p role="alert">{error}</p>}
-    {data && <Pager page={data} number={page} move={setPage} />}
-  </fieldset>;
 }
 
 function attachmentStatus(row: Row | null, key: AttachmentKey) {

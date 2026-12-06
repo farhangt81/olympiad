@@ -7,6 +7,7 @@
   <script type="module" src="/src/main.tsx"></script>
 </head>
 <body>
+  {% if schedule %}{{ schedule|json_script:"staff-schedule" }}{% endif %}
   {% if calendar_window %}{{ calendar_window|json_script:"calendar-window" }}{% endif %}
   {% if catalog %}{{ catalog|json_script:"staff-catalog" }}{% endif %}
   {% if publishing %}{{ publishing|json_script:"staff-publishing" }}{% endif %}
