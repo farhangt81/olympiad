@@ -10,9 +10,11 @@ router.register("api/v1/staff/profiles", StaffProfiles, basename="staff-profile"
 router.register("api/v1/staff/teachers", StaffTeachers, basename="staff-teacher")
 
 urlpatterns = [
-    path("staff/profiles/", staff_page, {"model": Profile, "component": "records", "options": {"teacher": False}},
-         name="staff_profiles"),
-    path("staff/teachers/", staff_page, {"model": Teacher, "component": "records", "options": {"teacher": True}},
-         name="staff_teachers"),
+    path("staff/profiles/", staff_page,
+         {"model": Profile, "component": "records", "options": {"teacher": False},
+          "switch": "REACT_STAFF_PROFILES_ENABLED"}, name="staff_profiles"),
+    path("staff/teachers/", staff_page,
+         {"model": Teacher, "component": "records", "options": {"teacher": True},
+          "switch": "REACT_STAFF_TEACHERS_ENABLED"}, name="staff_teachers"),
     *router.urls,
 ]

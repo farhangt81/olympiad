@@ -166,7 +166,9 @@
 
   <ul class="object-tools">
     <li><a href="{{ back_url }}">بازگشت به تقویم</a></li>
-    <li><a href="{{ series_change_url }}">ویرایش سری (All events)</a></li>
+    {% if perms.notices.change_coursenotice %}
+      <li><a href="{{ series_change_url }}">ویرایش سری (All events)</a></li>
+    {% endif %}
   </ul>
 
   <h1 class="occ-title">
@@ -193,6 +195,7 @@
     {% endif %}
   </div>
 
+  {% if perms.notices.change_coursenotice %}
   <form method="post">
     {% csrf_token %}
     {% comment %} {{ form.media }} {% endcomment %}
@@ -316,12 +319,20 @@
         حذف فقط همین جلسه
       </button>
 
-      <a class="button" href="{{ series_delete_url }}"
-         onclick="return confirm('کل سری حذف شود؟');">
-        حذف کل سری
-      </a>
     </div>
   </form>
+  {% else %}
+    <dl>
+      <dt>مبحث</dt><dd>{{ merged.topic|default:"—" }}</dd>
+      <dt>استاد</dt><dd>{{ merged.teacher }}</dd>
+      <dt>زمان جلسه</dt><dd>{{ merged.starts_at|time:"H:i" }} – {{ merged.ends_at|time:"H:i" }}</dd>
+      <dt>تعداد زنگ</dt><dd>{{ merged.number_of_period }}</dd>
+      <dt>لینک کلاس</dt><dd>{{ merged.course_link|default:"—" }}</dd>
+    </dl>
+  {% endif %}
+  {% if perms.notices.delete_coursenotice %}
+    <a class="button" href="{{ series_delete_url }}" onclick="return confirm('کل سری حذف شود؟');">حذف کل سری</a>
+  {% endif %}
   {% if form.non_field_errors %}
   <div class="errornote">
     {{ form.non_field_errors }}

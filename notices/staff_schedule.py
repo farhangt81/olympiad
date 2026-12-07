@@ -40,12 +40,16 @@ def staff_calendar(request):
     has_schedule = rights["view"] or rights["add"]
     if not (has_schedule or colors["view"] or colors["add"]):
         raise PermissionDenied
-    classic = reverse("admin:course_notice_calendar" if rights["view"] else "admin:notices_coursenotice_add")
-    if not has_schedule:
-        classic = reverse("admin:notices_coursenoticecolor_changelist" if colors["view"] else "admin:notices_coursenoticecolor_add")
-    if not settings.REACT_PORTAL_ENABLED:
-        return redirect(classic)
     window = calendar_window({"view": "week", "date": request.GET.get("date")}, timezone.localdate())
+    if rights["view"]:
+        query = {"week": window["start"]} if request.GET.get("date") else None
+        classic = reverse("admin:course_notice_calendar", query=query)
+    elif rights["add"]:
+        classic = reverse("admin:notices_coursenotice_add")
+    else:
+        classic = reverse("admin:notices_coursenoticecolor_changelist" if colors["view"] else "admin:notices_coursenoticecolor_add")
+    if not settings.REACT_PORTAL_ENABLED or not settings.REACT_STAFF_CALENDAR_ENABLED:
+        return redirect(classic)
     config = {"window": window, "permissions": rights, "url": reverse("staff-schedule-list"),
               "csrf": get_token(request), "classic": classic, "colorPermissions": colors,
               "colorsUrl": reverse("staff-calendar-color-list")}

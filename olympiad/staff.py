@@ -31,14 +31,14 @@ def capabilities(user, model):
 
 @never_cache
 @login_required(login_url="login")
-def staff_page(request, model, component, options):
+def staff_page(request, model, component, options, switch):
     rights = capabilities(request.user, model)
     if not (rights["view"] or rights["add"]):
         raise PermissionDenied
     name = model._meta.model_name
     admin_route = "changelist" if rights["view"] else "add"
     classic = reverse(f"admin:{model._meta.app_label}_{name}_{admin_route}")
-    if not settings.REACT_PORTAL_ENABLED:
+    if not settings.REACT_PORTAL_ENABLED or not getattr(settings, switch):
         return redirect(classic)
     config = {**options, "url": reverse(f"staff-{name}-list"),
               "permissions": rights, "csrf": get_token(request)}

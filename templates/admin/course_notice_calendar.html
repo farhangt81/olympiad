@@ -4,7 +4,7 @@
 <div class="module">
 
     <div class="calendar-toolbar" style="display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap;">
-        <a class="button" href="{{ add_url }}">+ افزودن کلاس</a>
+        {% if perms.notices.add_coursenotice %}<a class="button" href="{{ add_url }}">+ افزودن کلاس</a>{% endif %}
         <a class="button" href="../">بازگشت به لیست</a>
 
         <span style="opacity:.7;">|</span>

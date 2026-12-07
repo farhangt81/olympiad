@@ -1,5 +1,6 @@
 from .calendar import calendar_events, occurs_on
 from django.contrib import admin
+from django.core.exceptions import PermissionDenied
 from .models import Notice, TeacherNotice, CourseNotice
 from django.urls import path, reverse
 from datetime import time
@@ -137,7 +138,8 @@ class CourseNoticeAdminForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
 
         # Allow all teachers for validation
-        self.fields["teacher"].queryset = Teacher.objects.all()
+        if "teacher" in self.fields:
+            self.fields["teacher"].queryset = Teacher.objects.all()
 
         # فیلدهای اصلی مدل را hidden کن (ولی در فرم وجود داشته باشند)
         if "start_date" in self.fields:
@@ -271,6 +273,11 @@ class cousreNoticeAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
         import jdatetime
 
         from .models import CourseNotice, CourseNoticeException, CourseNoticeOverride, CourseNoticeMove
+
+        if not self.has_view_or_change_permission(request):
+            raise PermissionDenied
+        if request.method == "POST" and not self.has_change_permission(request):
+            raise PermissionDenied
 
         # ---------------- helpers ----------------
         PERSIAN_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")
@@ -662,6 +669,8 @@ class cousreNoticeAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
         return render_page()
 
     def calendar_view(self, request):
+        if not self.has_view_or_change_permission(request):
+            raise PermissionDenied
         start_hour = 0
         end_hour = 24
         day_start_min = start_hour * 60

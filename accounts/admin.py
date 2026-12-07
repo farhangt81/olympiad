@@ -29,7 +29,7 @@ class StaffUserFilter(admin.SimpleListFilter):
 class LinkedRecordForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if self.instance.pk:
+        if self.instance.pk and self.identifier_field in self.fields:
             self.fields[self.identifier_field].disabled = True
 
     def clean(self):
