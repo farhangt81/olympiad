@@ -7,7 +7,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.renderers import JSONRenderer
 
-from .feeds import visible_notices
+from .feeds import FEED_PAGE_SIZE, visible_notices
 
 
 class FeedItem(serializers.Serializer):
@@ -18,7 +18,7 @@ class FeedItem(serializers.Serializer):
 
 
 class FeedPagination(PageNumberPagination):
-    page_size = 20
+    page_size = FEED_PAGE_SIZE
 
 
 @method_decorator(never_cache, name="dispatch")

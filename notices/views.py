@@ -1,4 +1,4 @@
-from .feeds import visible_notices
+from .feeds import FEED_PAGE_SIZE, visible_notices
 from .calendar import calendar_events, student_series
 from .calendar_window import calendar_window, saturday
 from django.shortcuts import render
@@ -17,7 +17,7 @@ class NoticeView(LoginRequiredMixin, ListView):
     template_name = "notices/home.html"
     context_object_name = "notices"
     login_url = '/account/login/'
-    ordering = ["-created_at"]
+    paginate_by = FEED_PAGE_SIZE
 
     def get_queryset(self):
         return visible_notices(self.request.user)

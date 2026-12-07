@@ -5,6 +5,9 @@ from accounts.models import Profile
 from .models import Notice, TeacherNotice
 
 
+FEED_PAGE_SIZE = 20
+
+
 def require_feed_role(user, teacher):
     if teacher:
         if not user.teacher.exists():

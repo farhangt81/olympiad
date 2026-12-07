@@ -68,6 +68,9 @@ REACT_PORTAL_ENABLED = config(
     cast=bool,
 )
 REACT_STUDENT_CALENDAR_ENABLED = config("DJANGO_REACT_STUDENT_CALENDAR", default=True, cast=bool)
+REACT_STUDENT_NOTICES_ENABLED = config("DJANGO_REACT_STUDENT_NOTICES", default=True, cast=bool)
+REACT_TEACHER_NOTICES_ENABLED = config("DJANGO_REACT_TEACHER_NOTICES", default=True, cast=bool)
+REACT_COURSE_MATERIALS_ENABLED = config("DJANGO_REACT_COURSE_MATERIALS", default=True, cast=bool)
 
 ROOT_URLCONF = 'olympiad.urls'
 

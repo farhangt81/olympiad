@@ -66,7 +66,7 @@ Run `python manage.py migrate` before using the materials screen. Migration 0019
 
 The calendar supports a daily agenda, Saturday-first weeks, and Jalali months. Selecting a month cell opens that day's classes. Existing bookmarks using `week` or `jy` and `jm` work, and the classic calendar is available at `/notice/calendar/classic/`. The read-only `GET /api/v1/calendar/?from=2026-03-21&to=2026-03-28` endpoint takes an inclusive start and exclusive end in Tehran dates, up to 42 days. Each event includes its effective date and time, and the series ID and original date identify the occurrence across moves.
 
-### Release assets and student calendar rollback
+### Release assets and workflow rollback
 
 Build with the lockfile and collect the assets into a directory for this release. Run from the repository root with the Django environment configured.
 
@@ -80,7 +80,16 @@ DJANGO_REACT_PORTAL=True python manage.py check --deploy --tag staticfiles
 
 Include the Django application templates and the collected static directory in the same release. Mount the directory at `DJANGO_STATIC_ROOT` for Django and serve it at `/static/` on the same origin. The `portal/manifest.json` inside it resolves the hashed script, stylesheet, logo, and font. The release runtime can run without Node or `frontend/dist`. Debug-mode development uses the current Vite build.
 
-The portal defaults to React when a built or collected manifest exists. To switch only the student calendar to the classic view, set `DJANGO_REACT_STUDENT_CALENDAR=False` and restart Django. Restore the setting to `True` and restart to re-enable React at the same URL. Both views use the same enrollment records, schedules, and date parameters. `DJANGO_REACT_PORTAL=False` takes precedence for a portal-wide rollback. The classic login is also available at `/account/classic/login/`.
+The portal defaults to React when a built or collected manifest exists. Each of the following settings defaults to `True`. Set an individual flag to `False` and restart the Django processes to serve its classic view. To cut that workflow back over to React, restore `True` and restart. Existing links, signed-in sessions, and API endpoints work in both modes.
+
+| Workflow | Environment setting | Page |
+|---|---|---|
+| Student calendar | `DJANGO_REACT_STUDENT_CALENDAR` | `/notice/calendar/` |
+| Student notices | `DJANGO_REACT_STUDENT_NOTICES` | `/notice/list/` |
+| Teacher notices | `DJANGO_REACT_TEACHER_NOTICES` | `/notice/teacher_list/` |
+| Course materials | `DJANGO_REACT_COURSE_MATERIALS` | `/academic/sessions/` |
+
+The notice feeds keep the same 20-item pages (for example `?page=2`) and audience rules in both views. Course materials use the same enrolled-course and support-course lookup. `DJANGO_REACT_PORTAL=False` takes precedence over every individual flag. The classic login is also available at `/account/classic/login/`.
 
 ## Backend checks
 

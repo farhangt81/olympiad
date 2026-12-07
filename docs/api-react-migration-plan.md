@@ -56,9 +56,11 @@ Phase 6 is complete locally. Phase 7 covers staging verification and cutover.
 
 ### Phase 7 progress
 
-The first cutover workflow packages Vite’s hashed assets and manifest with Django’s `collectstatic`. Django renders the portal from an application template. Release instructions and the static-files deployment check are in the [README](../README.md#release-assets-and-student-calendar-rollback).
+The first cutover workflow packages Vite’s hashed assets and manifest with Django’s `collectstatic`. Django renders the portal from an application template. Release instructions and the static-files deployment check are in the [README](../README.md#release-assets-and-workflow-rollback).
 
-The student calendar can be switched independently with `DJANGO_REACT_STUDENT_CALENDAR`. Its React and classic views share date selection at the existing URL, including older week and Jalali month bookmarks. A local rehearsal served only collected assets with debug disabled. Synthetic student, teacher, and limited-staff sessions followed direct links at desktop and mobile widths. The student session and bookmarked week survived switching the calendar to classic and back on the same database. Staging sign-off, rollout of the remaining workflows, and retirement of their classic screens are pending.
+The student calendar can be switched independently with `DJANGO_REACT_STUDENT_CALENDAR`. Its React and classic views share date selection at the existing URL, including older week and Jalali month bookmarks. A local rehearsal served only collected assets with debug disabled. Synthetic student, teacher, and limited-staff sessions followed direct links at desktop and mobile widths. The student session and bookmarked week survived switching the calendar to classic and back on the same database.
+
+Student notices, teacher notices, and course materials each have an independent React switch, documented in the README. Rollback keeps the public page URL, authorization checks and data source for each workflow. Both notice views paginate in the same order and retain page-number bookmarks. A local desktop and mobile rehearsal switched each workflow to classic and back with the same signed-in session and verified the other two pages continued to use React. Staging sign-off, rollout of the remaining workflows, and retirement of their classic screens are pending.
 
 ## PostgreSQL and Docker release milestones
 

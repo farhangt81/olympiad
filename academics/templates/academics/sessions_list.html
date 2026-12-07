@@ -26,9 +26,9 @@
                     عنوان : {{ file.title }}
                 </span>
 
-                <a class="download-btn" href="{{ file.file.url }}" target="_blank">
-                    دانلود فایل
-                </a>                
+                {% if file.file %}
+                    <a class="download-btn" href="{{ file.file.url }}" target="_blank">دانلود فایل</a>
+                {% endif %}
             </li>
         {% endfor %}
         </ul>
@@ -115,7 +115,7 @@
 <script>
 function toggleCourse(id){
     const el = document.getElementById(id)
-    el.style.display = (el.style.display === "none") ? "block" : "none"
+    el.style.display = (el.style.display === "block") ? "none" : "block"
 }
 </script>
 {% endblock body %}

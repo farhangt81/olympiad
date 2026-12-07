@@ -28,6 +28,13 @@
                     </div>
                 </div>
             {% endfor %}
+            {% if is_paginated %}
+                <nav aria-label="صفحه‌های اطلاعیه">
+                    {% if page_obj.has_previous %}<a href="{% querystring page=page_obj.previous_page_number %}">صفحهٔ قبل</a>{% endif %}
+                    <span>صفحهٔ {{ page_obj.number }}</span>
+                    {% if page_obj.has_next %}<a href="{% querystring page=page_obj.next_page_number %}">صفحهٔ بعد</a>{% endif %}
+                </nav>
+            {% endif %}
         {% else %}
             <div class="card">
                 <p> فعلا هیچ اطلاعیه‌ای برای شما وجود ندارد. </p>
