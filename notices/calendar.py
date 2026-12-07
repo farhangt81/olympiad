@@ -19,6 +19,13 @@ def student_series(user):
     )
 
 
+def occurs_on(series, day):
+    if not series.repeat_weekly:
+        return day == series.start_date
+    offset = (day - series.start_date).days
+    return offset >= 0 and offset % 7 == 0 and (series.repeat_until is None or day <= series.repeat_until)
+
+
 def occurrence_dates(series, start, end):
     first = series.start_date
     if not series.repeat_weekly:
@@ -31,11 +38,13 @@ def occurrence_dates(series, start, end):
         yield first + timedelta(days=days)
 
 
-def occurrence(series, original, effective, change=None):
+def occurrence(series, original, effective, change=None, *, cancellation=None):
     moved = isinstance(change, CourseNoticeMove)
+    revision = cancellation or change
     return SimpleNamespace(
-        version=(f"{series.updated_at.isoformat()}/{change._meta.model_name}/{change.pk}/{change.updated_at.isoformat()}"
-                 if change else series.updated_at.isoformat()),
+        cancelled=cancellation is not None,
+        version=(f"{series.updated_at.isoformat()}/{revision._meta.model_name}/{revision.pk}/{revision.updated_at.isoformat()}"
+                 if revision else series.updated_at.isoformat()),
         series_id=series.pk, original_date=original, occ_date=effective,
         course=series.course, olympiad=series.olympiad,
         starts_at=getattr(change, "starts_at", None) or series.starts_at,
@@ -49,7 +58,7 @@ def occurrence(series, original, effective, change=None):
     )
 
 
-def calendar_events(series_qs, start, end):
+def calendar_events(series_qs, start, end, *, include_cancelled=False):
     """Expand [start, end), including moves even when the series has ended."""
     visible = Q(start_date__lt=end) & (
         Q(repeat_weekly=False, start_date__gte=start)
@@ -60,7 +69,13 @@ def calendar_events(series_qs, start, end):
         "course", "olympiad", "teacher"
     ).in_bulk()
     interval = dict(series_id__in=series, date__gte=start, date__lt=end)
-    excluded = set(CourseNoticeException.objects.filter(**interval).values_list("series_id", "date"))
+    exceptions = CourseNoticeException.objects.filter(**interval)
+    if include_cancelled:
+        cancellations = {(e.series_id, e.date): e for e in exceptions}
+        excluded = set()
+    else:
+        cancellations = {}
+        excluded = set(exceptions.values_list("series_id", "date"))
     overrides = {(o.series_id, o.date): o for o in
                  CourseNoticeOverride.objects.filter(**interval).select_related("teacher")}
     moves = CourseNoticeMove.objects.filter(series_id__in=series).filter(
@@ -76,7 +91,7 @@ def calendar_events(series_qs, start, end):
         for day in occurrence_dates(item, start, end):
             key = (item.pk, day)
             if key not in excluded:
-                events[day].append(occurrence(item, day, day, overrides.get(key)))
+                events[day].append(occurrence(item, day, day, overrides.get(key), cancellation=cancellations.get(key)))
     for rows in events.values():
         rows.sort(key=lambda row: (row.starts_at, row.ends_at, row.series_id, row.original_date))
     return events

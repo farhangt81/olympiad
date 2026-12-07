@@ -25,7 +25,7 @@ from rest_framework.response import Response
 from academics.staff_choices import CourseChoicesMixin, TeacherChoicesMixin
 from academics.validation import JalaliDateField
 from olympiad.staff import StaffPagination, StaffPermission, StaffSerializer, capabilities
-from .calendar import occurrence
+from .calendar import occurrence, occurs_on
 from .calendar_api import calendar_payload, calendar_range
 from .calendar_page import calendar_window
 from .models import CourseNotice, CourseNoticeOverride
@@ -97,6 +97,21 @@ class OccurrenceFields(ClassFields):
         fields = [*ClassFields.Meta.fields, "version"]
 
 
+class ScheduleAction(StaffSerializer):
+    action = serializers.ChoiceField(choices=["cancel", "move", "restore"])
+    new_date_jalali = JalaliDateField(required=False)
+    version = serializers.CharField(max_length=200)
+
+    class Meta:
+        model = CourseNotice
+        fields = ["action", "new_date_jalali", "version"]
+
+    def validate(self, attrs):
+        if (attrs["action"] == "move") != ("new_date_jalali" in attrs):
+            raise serializers.ValidationError({"new_date_jalali": "تاریخ جدید فقط برای جابه‌جایی الزامی است."})
+        return attrs
+
+
 class CanEditOccurrence(BasePermission):
     def has_permission(self, request, view):
         return capabilities(request.user, CourseNotice)["change"]
@@ -115,7 +130,8 @@ class StaffSchedule(CourseChoicesMixin, TeacherChoicesMixin, viewsets.GenericVie
 
     def list(self, request):
         start, end = calendar_range(request.query_params)
-        return Response(calendar_payload(self.queryset.all(), start, end, staff=True))
+        return Response(calendar_payload(self.queryset.all(), start, end, staff=True,
+                                         include_cancelled=request.query_params.get("include_cancelled") == "1"))
 
     @transaction.atomic
     def create(self, request):
@@ -125,10 +141,7 @@ class StaffSchedule(CourseChoicesMixin, TeacherChoicesMixin, viewsets.GenericVie
         LogEntry.objects.log_actions(request.user.pk, [series], ADDITION)
         return Response({"seriesId": series.pk, "date": series.start_date}, status=201)
 
-    @action(detail=True, methods=["put"], permission_classes=[CanEditOccurrence],
-            url_path=r"occurrences/(?P<original_date>[0-9]{4}-[0-9]{2}-[0-9]{2})")
-    @transaction.atomic
-    def edit_occurrence(self, request, pk, original_date):
+    def locked_occurrence(self, pk, original_date):
         try:
             original = date.fromisoformat(original_date)
         except ValueError:
@@ -138,16 +151,24 @@ class StaffSchedule(CourseChoicesMixin, TeacherChoicesMixin, viewsets.GenericVie
             raise Http404
         series = self.get_object()
         move = series.moves.select_for_update().filter(original_date=original).first()
-        if move:
-            change = move
-        else:
-            offset = (original - series.start_date).days
-            recurs = series.repeat_weekly and offset >= 0 and offset % 7 == 0 and (
-                series.repeat_until is None or original <= series.repeat_until)
-            if (original != series.start_date and not recurs) or series.exceptions.filter(date=original).exists():
+        cancellation = None
+        change = move
+        if not move:
+            if not occurs_on(series, original):
                 raise ScheduleConflict()
+            cancellation = series.exceptions.select_for_update().filter(date=original).first()
             change = series.overrides.select_for_update().filter(date=original).first()
-        current = occurrence(series, original, move.new_date if move else original, change)
+        current = occurrence(series, original, move.new_date if move else original, change, cancellation=cancellation)
+        return series, change, current
+
+    @action(detail=True, methods=["put"], permission_classes=[CanEditOccurrence],
+            url_path=r"occurrences/(?P<original_date>[0-9]{4}-[0-9]{2}-[0-9]{2})")
+    @transaction.atomic
+    def edit_occurrence(self, request, pk, original_date):
+        series, change, current = self.locked_occurrence(pk, original_date)
+        if current.cancelled:
+            raise ScheduleConflict()
+        original = current.original_date
         form = OccurrenceFields(data=request.data, context={"current_teacher_id": current.teacher.pk,
                                                             "olympiad_id": series.olympiad_id})
         form.is_valid(raise_exception=True)
@@ -170,3 +191,50 @@ class StaffSchedule(CourseChoicesMixin, TeacherChoicesMixin, viewsets.GenericVie
             raise
         LogEntry.objects.log_actions(request.user.pk, [series], CHANGE, change_message=f"ویرایش جلسه {original}")
         return Response(status=204)
+
+    @edit_occurrence.mapping.post
+    @transaction.atomic
+    def change_schedule(self, request, pk, original_date):
+        form = ScheduleAction(data=request.data)
+        form.is_valid(raise_exception=True)
+        series, _, current = self.locked_occurrence(pk, original_date)
+        command = form.validated_data["action"]
+        if current.version != form.validated_data["version"]:
+            raise ScheduleConflict()
+
+        original = current.original_date
+        destination = original
+        actor = request.user
+        if command == "restore":
+            if not (current.is_moved or current.cancelled) or not occurs_on(series, original):
+                raise ScheduleConflict()
+            series.moves.filter(original_date=original).delete()
+            series.exceptions.filter(date=original).delete()
+            # Match the classic restore: resume the series defaults on its original date.
+            series.overrides.filter(date=original).delete()
+            # Once the child rows disappear, an old unmodified occurrence token must stay stale.
+            series.updated_by = actor
+            series.save(update_fields=["updated_at", "updated_by"])
+            message = f"بازگردانی جلسه از {current.occ_date} به {original}"
+        else:
+            if current.cancelled:
+                raise ScheduleConflict()
+            if command == "move":
+                destination = form.validated_data["new_date_jalali"]
+                occupied = series.moves.filter(new_date=destination).exclude(original_date=original)
+                if destination == current.occ_date or occurs_on(series, destination) or occupied.exists():
+                    raise serializers.ValidationError({"new_date_jalali": "تاریخ دیگری برای این جلسه انتخاب کنید."})
+                snapshot = {field: getattr(current, field) for field in ClassFields.Meta.fields}
+                changes = {**snapshot, "new_date": destination, "updated_by": actor}
+                series.moves.update_or_create(original_date=original, defaults=changes,
+                                              create_defaults={**changes, "created_by": actor})
+                message = f"جابه‌جایی جلسه {original} از {current.occ_date} به {destination}"
+            else:
+                series.moves.filter(original_date=original).delete()
+                message = f"لغو جلسه {original} در تاریخ {current.occ_date}"
+            series.exceptions.update_or_create(date=original, defaults={"updated_by": actor},
+                                               create_defaults={"created_by": actor, "updated_by": actor})
+            series.overrides.filter(date=original).delete()
+
+        LogEntry.objects.log_actions(actor.pk, [series], CHANGE, change_message=message)
+        return Response({"seriesId": series.pk, "originalDate": original, "date": destination})

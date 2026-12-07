@@ -1,4 +1,4 @@
-from .calendar import calendar_events
+from .calendar import calendar_events, occurs_on
 from django.contrib import admin
 from .models import Notice, TeacherNotice, CourseNotice
 from django.urls import path, reverse
@@ -287,16 +287,6 @@ class cousreNoticeAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
                 return "-"
             j = jdatetime.date.fromgregorian(date=gdate)
             return j.strftime("%Y/%m/%d")
-
-        def occurs_on(series: CourseNotice, occ_date):
-            """True if occ_date is a natural occurrence date for this series."""
-            if not series.repeat_weekly:
-                return series.start_date == occ_date
-            if occ_date < series.start_date:
-                return False
-            if series.repeat_until and occ_date > series.repeat_until:
-                return False
-            return ((occ_date - series.start_date).days % 7) == 0
 
         def merged_values(series, ov_like):
             """Effective values shown in the form (ov_like can be Override OR Move)."""

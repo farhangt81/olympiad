@@ -25,8 +25,8 @@ def calendar_range(params):
     return start, end
 
 
-def calendar_payload(series, start, end, *, staff=False):
-    days = calendar_events(series, start, end)
+def calendar_payload(series, start, end, *, staff=False, include_cancelled=False):
+    days = calendar_events(series, start, end, include_cancelled=staff and include_cancelled)
     course_ids = {row.course.pk for rows in days.values() for row in rows if row.course}
     colors = {(c, o): color for c, o, color in CourseNoticeColor.objects.filter(
         course_id__in=course_ids
@@ -46,7 +46,8 @@ def calendar_payload(series, start, end, *, staff=False):
                 "color": colors.get((course_id, subject.pk if subject else None), colors.get((course_id, None))),
             }
             if staff:
-                event.update(teacherId=row.teacher.pk, olympiadId=subject.pk if subject else None, version=row.version)
+                event.update(teacherId=row.teacher.pk, olympiadId=subject.pk if subject else None, version=row.version,
+                             cancelled=row.cancelled)
             events.append(event)
     return {"from": start, "to": end, "events": events}
 

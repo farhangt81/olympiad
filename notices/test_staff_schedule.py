@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
 from django.contrib.auth.models import Permission, User
 from django.test import Client, TestCase, override_settings
@@ -118,3 +120,113 @@ class StaffScheduleTests(TestCase):
                 self.assertEqual(self.create(**fields).status_code, 400)
         self.assertFalse(CourseNotice.objects.exists())
         self.assertEqual(self.client.get(self.url, {"from": "2026-01-01", "to": "2026-04-01"}).status_code, 400)
+
+    def transition(self, row, action, **fields):
+        url = reverse("staff-schedule-edit-occurrence", args=[row["seriesId"], row["originalDate"]])
+        return self.client.post(url, {"action": action, "version": row["version"], **fields},
+                                content_type="application/json")
+
+    def student_events(self, interval=None):
+        student = Client()
+        student.force_login(self.student)
+        return student.get(reverse("calendar_api"), interval or self.interval).json()["events"]
+
+    def test_move_again_and_restore_to_original_series_details(self):
+        self.grant("add", "change")
+        self.create(repeat_weekly=True, repeat_until_jalali="۱۴۰۵/۰۱/۱۵")
+        first, middle, last = self.events()
+        self.assertEqual(self.save(middle, topic="Revision", starts_at="08:30").status_code, 204)
+        middle = self.events()[1]
+        response = self.transition(middle, "move", new_date_jalali="۱۴۰۵/۰۱/۲۰")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["date"], "2026-04-09")
+        self.assertEqual(self.transition(middle, "move", new_date_jalali="۱۴۰۵/۰۱/۲۰").status_code, 409)
+        self.assertEqual([r["date"] for r in self.student_events()], [first["date"], last["date"]])
+        marked = self.client.get(self.url, self.interval | {"include_cancelled": "1"}).json()["events"]
+        self.assertEqual([r["date"] for r in marked], [first["date"], last["date"]])
+        later = {"from": "2026-04-09", "to": "2026-04-10"}
+        arrival, = self.student_events(later)
+        self.assertEqual((arrival["originalDate"], arrival["topic"], arrival["start"]),
+                         (middle["date"], "Revision", "08:30:00"))
+        moved, = self.client.get(self.url, later).json()["events"]
+        self.assertEqual(self.transition(moved, "move", new_date_jalali="۱۴۰۵/۰۱/۱۳").status_code, 200)
+        self.assertEqual(self.student_events(later), [])
+        self.assertEqual(CourseNoticeMove.objects.count(), 1)
+        self.assertEqual(CourseNoticeMove.objects.get().created_by, self.staff)
+        self.assertEqual(CourseNoticeException.objects.get().created_by, self.staff)
+        moved_again = self.events()[1]
+        self.assertEqual(self.transition(moved_again, "restore").status_code, 200)
+        self.assertEqual(self.transition(moved_again, "restore").status_code, 409)
+        restored = self.student_events()[1]
+        self.assertEqual((restored["date"], restored["start"], restored["topic"], restored["moved"]),
+                         (middle["date"], "09:00:00", "Algebra", False))
+        self.assertFalse(CourseNoticeMove.objects.exists())
+        self.assertFalse(CourseNoticeOverride.objects.exists())
+        self.assertFalse(CourseNoticeException.objects.exists())
+        self.assertEqual(LogEntry.objects.filter(user=self.staff, action_flag=CHANGE).count(), 4)
+
+    def test_cancel_natural_and_moved_classes_and_restore_from_staff_calendar(self):
+        self.grant("add", "change")
+        self.create()
+        original, = self.events()
+        for moved in (False, True):
+            with self.subTest(moved=moved):
+                current, = self.events()
+                if moved:
+                    self.assertEqual(self.transition(current, "move", new_date_jalali="۱۴۰۵/۰۱/۰۲").status_code, 200)
+                    current, = self.events()
+                self.assertEqual(self.transition(current, "cancel").status_code, 200)
+                self.assertEqual(self.transition(current, "cancel").status_code, 409)
+                self.assertEqual(self.events(), [])
+                self.assertEqual(self.student_events(self.interval | {"include_cancelled": "1"}), [])
+                cancelled, = self.client.get(self.url, self.interval | {"include_cancelled": "1"}).json()["events"]
+                self.assertTrue(cancelled["cancelled"])
+                self.assertEqual(cancelled["date"], original["date"])
+                self.assertEqual(self.save(cancelled).status_code, 409)
+                self.assertEqual(self.transition(cancelled, "restore").status_code, 200)
+                self.assertEqual(self.transition(original, "cancel").status_code, 409)
+                self.assertEqual(self.student_events()[0]["date"], original["date"])
+
+    def test_move_validation_and_neighbouring_occurrences(self):
+        self.grant("add", "change")
+        self.create(repeat_weekly=True, repeat_until_jalali="۱۴۰۵/۰۱/۱۵")
+        first, middle, last = self.events()
+        self.assertEqual(self.transition(first, "restore").status_code, 409)
+        missing = dict(first, originalDate="2026-03-22")
+        self.assertEqual(self.transition(missing, "cancel").status_code, 409)
+        for payload in ({}, {"new_date_jalali": "invalid"}, {"new_date_jalali": "1405/01/08"},
+                        {"new_date_jalali": "1405/01/01"}, {"new_date_jalali": "1405/01/04", "extra": 1}):
+            self.assertEqual(self.transition(first, "move", **payload).status_code, 400)
+        self.assertEqual(self.transition(first, "move", new_date_jalali="۱۴۰۵/۰۱/۰۳").status_code, 200)
+        self.assertEqual(self.transition(middle, "move", new_date_jalali="۱۴۰۵/۰۱/۰۳").status_code, 400)
+        self.assertEqual(self.transition(middle, "cancel", new_date_jalali="۱۴۰۵/۰۱/۰۳").status_code, 400)
+        self.assertEqual(self.transition(middle, "cancel").status_code, 200)
+        self.assertEqual([r["originalDate"] for r in self.student_events()], [first["date"], last["date"]])
+        self.assertEqual(CourseNoticeMove.objects.count(), 1)
+
+    def test_actions_require_change_permission_and_csrf(self):
+        self.grant("add", "view")
+        self.create()
+        first, = self.events()
+        for command in ("move", "cancel", "restore"):
+            self.assertEqual(self.transition(first, command).status_code, 403)
+        self.grant("change")
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(self.staff)
+        url = reverse("staff-schedule-edit-occurrence", args=[first["seriesId"], first["date"]])
+        self.assertEqual(strict.post(url, {"action": "cancel", "version": first["version"]},
+                                     content_type="application/json").status_code, 403)
+        self.assertEqual(len(self.events()), 1)
+
+    def test_move_rolls_back_if_history_cannot_be_saved(self):
+        self.grant("add", "change")
+        self.create()
+        original, = self.events()
+        self.assertEqual(self.save(original, topic="Exam review").status_code, 204)
+        edited, = self.events()
+        with patch.object(LogEntry.objects, "log_actions", side_effect=RuntimeError("audit unavailable")):
+            with self.assertRaisesMessage(RuntimeError, "audit unavailable"):
+                self.transition(edited, "move", new_date_jalali="۱۴۰۵/۰۱/۰۲")
+        self.assertEqual(self.events(), [edited])
+        self.assertFalse(CourseNoticeMove.objects.exists())
+        self.assertFalse(CourseNoticeException.objects.exists())

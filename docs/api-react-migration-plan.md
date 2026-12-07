@@ -35,7 +35,9 @@ Phase 5 is implemented locally. The React and classic Excel imports use one tran
 
 ### Phase 6 progress
 
-Staff can open a Saturday-first weekly calendar at `/staff/calendar/`, create a one-off or weekly class with Jalali dates, and edit the details of one occurrence. The staff and student calendars share occurrence expansion. The editor identifies a moved session by its original date, checks for intervening changes, and records the actor in Django admin history. The classic editor remains available for cancellations, moves and restoration, changes to following occurrences or the whole series, series deletion, and course color settings.
+Staff can open a Saturday-first weekly calendar at `/staff/calendar/`, create a one-off or weekly class with Jalali dates, and edit the details of one occurrence. The staff and student calendars share occurrence expansion. The editor identifies a moved session by its original date, checks for intervening changes, and records the actor in Django admin history. Staff can cancel a single occurrence, move it (including a second move), or restore a moved or cancelled class to the original date and series details. The staff calendar displays cancellations on their original dates. Students see only scheduled occurrences.
+
+The occurrence endpoint accepts `POST /api/v1/staff/calendar/{seriesId}/occurrences/{originalDate}/` with the current staff event’s `version` and an `action` of `cancel`, `move`, or `restore`. A move also requires `new_date_jalali` in year/month/day format. Staff calendar reads can include cancellations with `include_cancelled=1`. Changes to following occurrences or the whole series, series deletion, and course color settings remain in the classic editor.
 
 ## PostgreSQL and Docker release milestones
 
