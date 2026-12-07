@@ -5,15 +5,18 @@ from django.urls import reverse_lazy
 from django.views.decorators.cache import never_cache
 
 from .forms import LoginForm
+from .navigation import workspace_navigation
 
 
 @never_cache
 def landing(request):
     if not request.user.is_authenticated:
         return redirect("login")
-    if settings.REACT_PORTAL_ENABLED:
-        return render(request, "portal.html")
-    return _feed_landing(request.user)
+    if not settings.REACT_PORTAL_ENABLED:
+        return _feed_landing(request.user)
+    if settings.REACT_WORKSPACE_ENABLED:
+        return render(request, "portal.html", {"portal_page": "workspace"})
+    return render(request, "accounts/workspace.html", {"navigation": workspace_navigation(request.user)})
 
 
 def classic_landing(request):
@@ -39,9 +42,10 @@ class ClassicLoginView(auth_views.LoginView):
 
 class LoginView(ClassicLoginView):
     next_page = reverse_lazy("home")
+    extra_context = {"portal_page": "login"}
 
     def get_template_names(self):
-        if settings.REACT_PORTAL_ENABLED and self.request.method == "GET":
+        if settings.REACT_PORTAL_ENABLED and settings.REACT_LOGIN_ENABLED and self.request.method in ("GET", "HEAD"):
             return ["portal.html"]
         return super().get_template_names()
 

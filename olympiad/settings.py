@@ -67,6 +67,8 @@ REACT_PORTAL_ENABLED = config(
     default=(FRONTEND_BUILD / "manifest.json").is_file() or (STATIC_ROOT / "portal" / "manifest.json").is_file(),
     cast=bool,
 )
+REACT_LOGIN_ENABLED = config("DJANGO_REACT_LOGIN", default=True, cast=bool)
+REACT_WORKSPACE_ENABLED = config("DJANGO_REACT_WORKSPACE", default=True, cast=bool)
 REACT_STUDENT_CALENDAR_ENABLED = config("DJANGO_REACT_STUDENT_CALENDAR", default=True, cast=bool)
 REACT_STUDENT_NOTICES_ENABLED = config("DJANGO_REACT_STUDENT_NOTICES", default=True, cast=bool)
 REACT_TEACHER_NOTICES_ENABLED = config("DJANGO_REACT_TEACHER_NOTICES", default=True, cast=bool)

@@ -15,7 +15,7 @@
   {% if publishing %}{{ publishing|json_script:"staff-publishing" }}{% endif %}
   {% if staff_materials %}{{ staff_materials|json_script:"staff-materials" }}{% endif %}
   {% if records %}{{ records|json_script:"staff-records" }}{% endif %}
-  <main id="root" data-screen="{{ content_screen }}" data-next="{{ next|default:'' }}">
+  <main id="root" data-screen="{{ content_screen }}" data-next="{{ next|default:'' }}"{% if portal_page %} data-portal-page="{{ portal_page }}"{% endif %}>
     {% if calendar_window %}
     <a href="{% url 'classic_calendar' %}?{{ request.GET.urlencode }}">نمای سادهٔ تقویم</a>
     {% elif classic_url %}

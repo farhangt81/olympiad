@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{% static 'style.css' %}?v=2123412.27">
 </head>
 <body class="rtl">
+    {% block header %}
     {% if user.is_authenticated %}
     <header class="page-header">
         <a class="header-btn" href="{% url 'home' %}">داشبورد</a>
@@ -23,6 +24,7 @@
         </form>
     </header>
     {% endif %}
+    {% endblock header %}
 
     {% block body %}{% endblock body %}
 

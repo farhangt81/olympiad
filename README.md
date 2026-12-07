@@ -35,17 +35,6 @@ Open `/account/login/` for sign-in and `/` for the workspace. Django serves the 
 | Student notices | `/notice/list/` | `/api/v1/notices/` |
 | Teacher notices | `/notice/teacher_list/` | `/api/v1/teacher/notices/` |
 | Course materials | `/academic/sessions/` | `/api/v1/materials/` |
-| Course management | `DJANGO_REACT_STAFF_COURSES` | `/staff/courses/` |
-| Olympiad management | `DJANGO_REACT_STAFF_OLYMPIADS` | `/staff/olympiads/` |
-| Course sessions | `DJANGO_REACT_STAFF_SESSIONS` | `/staff/sessions/` |
-| Important files | `DJANGO_REACT_STAFF_IMPORTANT_FILES` | `/staff/important-files/` |
-| Student profiles and Excel import | `DJANGO_REACT_STAFF_PROFILES` | `/staff/profiles/` |
-| Teacher records | `DJANGO_REACT_STAFF_TEACHERS` | `/staff/teachers/` |
-| Student notice publishing | `DJANGO_REACT_STAFF_STUDENT_NOTICES` | `/staff/notices/` |
-| Teacher notice publishing | `DJANGO_REACT_STAFF_TEACHER_NOTICES` | `/staff/teacher/notices/` |
-| Staff calendar and course colors | `DJANGO_REACT_STAFF_CALENDAR` | `/staff/calendar/` |
-
-Keep using the staff page URLs in this table for bookmarks and portal navigation. With a staff switch off, Django temporarily redirects that page to the corresponding admin list, or to the add form for add-only staff. The calendar translates a bookmarked `?date=YYYY-MM-DD` to the same week in the admin calendar. Staff with only course color permissions go directly to color management. To return to React after re-enabling a switch, reopen the staff page URL. Profile imports follow the profile switch. Staff publishing and the audience-facing notice feeds can be switched separately.
 
 Both feeds return 20 notices per page, newest first. Use `?page=2` for the next page. Course and olympiad targets on the same student notice must match a single enrollment. When a non-broadcast notice specifies an individual, only that recipient can see it, even if a group is also selected. Each screen also has a Django fallback at its page URL followed by `classic/`.
 
@@ -95,10 +84,25 @@ The portal defaults to React when a built or collected manifest exists. Each of 
 
 | Workflow | Environment setting | Page |
 |---|---|---|
+| Login | `DJANGO_REACT_LOGIN` | `/account/login/` |
+| Workspace navigation | `DJANGO_REACT_WORKSPACE` | `/` |
 | Student calendar | `DJANGO_REACT_STUDENT_CALENDAR` | `/notice/calendar/` |
 | Student notices | `DJANGO_REACT_STUDENT_NOTICES` | `/notice/list/` |
 | Teacher notices | `DJANGO_REACT_TEACHER_NOTICES` | `/notice/teacher_list/` |
 | Course materials | `DJANGO_REACT_COURSE_MATERIALS` | `/academic/sessions/` |
+| Course management | `DJANGO_REACT_STAFF_COURSES` | `/staff/courses/` |
+| Olympiad management | `DJANGO_REACT_STAFF_OLYMPIADS` | `/staff/olympiads/` |
+| Course sessions | `DJANGO_REACT_STAFF_SESSIONS` | `/staff/sessions/` |
+| Important files | `DJANGO_REACT_STAFF_IMPORTANT_FILES` | `/staff/important-files/` |
+| Student profiles and Excel import | `DJANGO_REACT_STAFF_PROFILES` | `/staff/profiles/` |
+| Teacher records | `DJANGO_REACT_STAFF_TEACHERS` | `/staff/teachers/` |
+| Student notice publishing | `DJANGO_REACT_STAFF_STUDENT_NOTICES` | `/staff/notices/` |
+| Teacher notice publishing | `DJANGO_REACT_STAFF_TEACHER_NOTICES` | `/staff/teacher/notices/` |
+| Staff calendar and course colors | `DJANGO_REACT_STAFF_CALENDAR` | `/staff/calendar/` |
+
+Keep using the staff page URLs in this table for bookmarks and portal navigation. With a staff switch off, Django temporarily redirects that page to the corresponding admin list, or to the add form for add-only staff. The calendar translates a bookmarked `?date=YYYY-MM-DD` to the same week in the admin calendar. Staff with only course color permissions go directly to color management. To return to React after re-enabling a switch, reopen the staff page URL. Profile imports follow the profile switch. Staff publishing and the audience-facing notice feeds can be switched separately.
+
+With only the login switch off, Django serves the classic sign-in form at the usual URL and honors the same validated `next` destination. With only the workspace switch off, `/` serves a Django menu with the same role- and permission-based destinations as the React workspace. Each destination follows its own switch. With the whole portal off, `/` uses the original role-based landing redirects.
 
 The notice feeds keep the same 20-item pages (for example `?page=2`) and audience rules in both views. Course materials use the same enrolled-course and support-course lookup. `DJANGO_REACT_PORTAL=False` takes precedence over every individual flag. The classic login is also available at `/account/classic/login/`.
 

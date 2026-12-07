@@ -18,6 +18,7 @@ type Session = {
 
 const root = document.getElementById("root")!;
 const endpoint = "/api/v1/session/";
+const loginPage = root.dataset.portalPage === "login";
 
 function Portal() {
   const [session, setSession] = useState<Session | null>(null);
@@ -33,7 +34,14 @@ function Portal() {
       const response = await fetch(endpoint, { cache: "no-store" });
       if (!response.ok) throw new Error();
       const state: Session = await response.json();
-      if (current === generation.current) setSession(state);
+      if (current !== generation.current) return;
+      if (loginPage && state.authenticated) {
+        window.location.replace(root.dataset.next || "/");
+      } else if (!loginPage && !state.authenticated) {
+        window.location.replace("/account/login/");
+      } else {
+        setSession(state);
+      }
     } catch {
       if (current === generation.current) setError("بررسی وضعیت ورود ممکن نشد. دوباره تلاش کنید.");
     }
@@ -79,11 +87,9 @@ function Portal() {
         setError(response.status === 400 ? "نام کاربری یا رمز عبور صحیح نیست." : "درخواست انجام نشد. دوباره تلاش کنید.");
         return;
       }
-      const updated: Session = await response.json();
       if (signingIn) {
         window.location.replace(root.dataset.next || "/");
       } else {
-        setSession(updated);
         window.location.replace("/account/login/");
       }
     } catch {
@@ -101,7 +107,7 @@ function Portal() {
     </aside>
     <section className="workspace">
       <div className="panel">
-        <h1>{session?.authenticated ? "میز کار" : "ورود به سامانه"}</h1>
+        <h1>{loginPage ? "ورود به سامانه" : "میز کار"}</h1>
         {error && <p className="error" role="alert">{error}</p>}
         {!session ? <div role="status">{error
           ? <button onClick={() => { setError(""); void inspect(); }}>تلاش مجدد</button>

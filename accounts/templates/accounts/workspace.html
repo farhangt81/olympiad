@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block header %}{% endblock %}
+{% block body %}
+<main class="container">
+  <section class="card" aria-labelledby="workspace-title">
+    <h1 id="workspace-title">میز کار</h1>
+    <nav aria-label="بخش‌های سامانه">
+      <ul>
+        {% for link in navigation %}
+          <li><a href="{{ link.href }}">{{ link.label }}</a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+    <form method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button class="logout-btn" type="submit">خروج از حساب</button>
+    </form>
+  </section>
+</main>
+{% endblock %}

@@ -62,7 +62,11 @@ The student calendar can be switched independently with `DJANGO_REACT_STUDENT_CA
 
 Student notices, teacher notices, and course materials each have an independent React switch, documented in the README. Rollback keeps the public page URL, authorization checks and data source for each workflow. Both notice views paginate in the same order and retain page-number bookmarks. A local desktop and mobile rehearsal switched each workflow to classic and back with the same signed-in session and verified the other two pages continued to use React.
 
-Each of the eight staff management screens and the staff calendar editor now has its own switch. The staff entry points select the React page or a permission-appropriate Django admin destination. The calendar preserves the selected week. Excel import follows student profiles, and course color management follows the calendar. A local Chrome rehearsal at 390px and 1280px rolled each screen back individually and returned all nine to React using the same staff sessions and collected assets. Staging sign-off, production rollout, and retirement of classic screens remain pending.
+Each of the eight staff management screens and the staff calendar editor now has its own switch. The staff entry points select the React page or a permission-appropriate Django admin destination. The calendar preserves the selected week. Excel import follows student profiles, and course color management follows the calendar. A local Chrome rehearsal at 390px and 1280px rolled each screen back individually and returned all nine to React using the same staff sessions and collected assets.
+
+Login and workspace navigation have independent switches at the existing URLs. Django can serve the sign-in form or the workspace menu while individual workflow pages use React. Both workspace implementations use the same permission-filtered destinations. A local Chrome rehearsal exercised all four combinations at 390px and 1280px, followed a staff bookmark through sign-in, and verified signed-in sessions across restarts and sign-out across tabs.
+
+Staging sign-off, production rollout, and retirement of classic screens remain pending.
 
 ## PostgreSQL and Docker release milestones
 
