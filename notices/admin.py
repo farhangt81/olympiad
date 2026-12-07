@@ -9,7 +9,8 @@ from urllib.parse import urlencode
 from django import forms
 import jdatetime
 from datetime import timedelta
-from django.db import models
+from django.db import models, transaction
+from .colors import HEX_COLOR, calendar_colors, color_scope_taken, event_color, lock_color_palette
 from .models import CourseNoticeColor
 from django.utils.html import format_html
 from academics.models import Olympiad, Course
@@ -725,7 +726,7 @@ class cousreNoticeAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
         if selected_olympiad:
             qs = qs.filter(olympiad_id=selected_olympiad)
 
-        colors = {(c.course, c.olympiad): c for c in CourseNoticeColor.objects.all()}
+        colors = calendar_colors()
 
         today = timezone.localdate()
         today_gdate = today
@@ -792,10 +793,10 @@ class cousreNoticeAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
                     j = jdatetime.date.fromgregorian(date=d)
                     objs = []
                     for o in sorted(events_by_date[d], key=lambda o: (o.starts_at, o.ends_at)):
-                        c = colors.get((o.course, o.olympiad)) or colors.get((o.course, None))
+                        c = event_color(colors, o)
                         objs.append({
                             "obj": o,
-                            "bg": c.bg_color if c else "var(--darkened-bg)",
+                            "bg": c or "var(--darkened-bg)",
                             "url": occurrence_url(o.series_id, o.occ_date, extra_params={"view": "month", "jy": jy, "jm": jm}),
                         })
                     row.append({
@@ -904,10 +905,10 @@ class cousreNoticeAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
                 left_pct = col * width_pct
 
                 obj = ev["obj"]
-                c = colors.get((obj.course, obj.olympiad)) or colors.get((obj.course, None))
+                c = event_color(colors, obj)
 
                 events.append({
-                    "bg": c.bg_color if c else "var(--darkened-bg)",
+                    "bg": c or "var(--darkened-bg)",
                     "obj": obj,
                     "url": occurrence_url(
                         obj.series_id,
@@ -1060,6 +1061,21 @@ class ColorPickerWidget(forms.TextInput):
     input_type = "color"
 
 class CourseNoticeColorForm(forms.ModelForm):
+    def clean_bg_color(self):
+        value = self.cleaned_data["bg_color"]
+        if not HEX_COLOR.fullmatch(value):
+            raise forms.ValidationError("رنگ را با قالب #RRGGBB وارد کنید.")
+        return value.upper()
+
+    def clean(self):
+        data = super().clean()
+        if "course" in data and "olympiad" in data:
+            scope = (getattr(data["course"], "pk", None), getattr(data["olympiad"], "pk", None))
+            if not self.instance.pk or scope != (self.instance.course_id, self.instance.olympiad_id):
+                if color_scope_taken(*scope, pk=self.instance.pk):
+                    self.add_error("olympiad", "برای این کلاس و المپیاد قبلاً رنگ ثبت شده است.")
+        return data
+
     class Meta:
         model = CourseNoticeColor
         fields = "__all__"
@@ -1068,6 +1084,13 @@ class CourseNoticeColorForm(forms.ModelForm):
 
 @admin.register(CourseNoticeColor)
 class courseNoticeColorAdmin(admin.ModelAdmin):
+    def changeform_view(self, request, *args, **kwargs):
+        if request.method == "POST":
+            with transaction.atomic():
+                lock_color_palette()
+                return super().changeform_view(request, *args, **kwargs)
+        return super().changeform_view(request, *args, **kwargs)
+
     form = CourseNoticeColorForm
     list_display = ("id", "course", "olympiad", "bg_swatch")
     list_filter = ("course", "olympiad")

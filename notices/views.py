@@ -341,7 +341,7 @@ def layout_day_events(objs, day_start_min, day_end_min):
 
 import jdatetime
 from urllib.parse import urlencode
-from .models import CourseNoticeColor
+from .colors import calendar_colors, event_color
 from django.urls import reverse
 from django.template.response import TemplateResponse
 from django.contrib.auth.decorators import login_required
@@ -391,7 +391,7 @@ def calendar_view(request):
 
         qs = student_series(request.user)
 
-        colors = {(c.course, c.olympiad): c for c in CourseNoticeColor.objects.all()}
+        colors = calendar_colors()
 
         today = timezone.localdate()
         today_gdate = today
@@ -446,10 +446,10 @@ def calendar_view(request):
                     j = jdatetime.date.fromgregorian(date=d)
                     objs = []
                     for o in sorted(events_by_date[d], key=lambda o: (o.starts_at, o.ends_at)):
-                        c = colors.get((o.course, o.olympiad)) or colors.get((o.course, None))
+                        c = event_color(colors, o)
                         objs.append({
                             "obj": o,
-                            "bg": c.bg_color if c else "var(--darkened-bg)",
+                            "bg": c or "var(--darkened-bg)",
                         })
                     row.append({
                         "date": d,
@@ -558,10 +558,10 @@ def calendar_view(request):
                 left_pct = col * width_pct
 
                 obj = ev["obj"]
-                c = colors.get((obj.course, obj.olympiad)) or colors.get((obj.course, None))
+                c = event_color(colors, obj)
 
                 events.append({
-                    "bg": c.bg_color if c else "var(--darkened-bg)",
+                    "bg": c or "var(--darkened-bg)",
                     "obj": obj,
                     "top_pct": top_pct,
                     "height_pct": height_pct,

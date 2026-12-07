@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from "react";
+import CourseColors from "./CourseColors";
 import SeriesEditor from "./SeriesEditor";
 import { ClassInputs, RecurrenceInputs, type Choices } from "./ScheduleFields";
 import { readError, useStaffData } from "./staffApi";
 import "./staff.css";
 import "./calendar.css";
 
+type Permissions = { view: boolean; change: boolean; add: boolean; delete: boolean };
 export type Config = {
   window: { start: string; end: string; today: string; days: string[]; previous: string; next: string; current: string };
-  permissions: { view: boolean; change: boolean; add: boolean; delete: boolean }; url: string; csrf: string; classic: string;
+  permissions: Permissions; colorPermissions: Permissions; colorsUrl: string; url: string; csrf: string; classic: string;
 };
 export type Item = {
   date: string; originalDate: string; seriesId: number; version: string; moved: boolean; cancelled: boolean; course: string | null;
@@ -101,12 +103,13 @@ function Editor({ config, item, close }: {
 
 export default function StaffCalendar({config}: {config: Config}) {
   const period = config.window;
+  const [colorsOpen, setColorsOpen] = useState(!config.permissions.view && !config.permissions.add);
   const [editor, setEditor] = useState<Item | null | undefined>();
   const [seriesItem, setSeriesItem] = useState<Item | null>(null);
   const [revision, setRevision] = useState(0);
   const [message, setMessage] = useState("");
   const [savedDate, setSavedDate] = useState("");
-  const {data, error} = useStaffData<{events: Item[]}>(config.permissions.view
+  const {data, error} = useStaffData<{events: Item[]}>(config.permissions.view && !colorsOpen
     ? config.url + "?" + new URLSearchParams({from: period.start, to: period.end, include_cancelled: "1"}) : null, revision);
   function open(item: Item | null) { setMessage(""); setSavedDate(""); setEditor(item); }
   function close(text: string, date = "") {
@@ -114,13 +117,14 @@ export default function StaffCalendar({config}: {config: Config}) {
   }
   return <div className="content-page staff-catalog">
     <header><a href="/">میز کار</a><h1>تقویم کلاس‌ها</h1></header>
-    {seriesItem ? <SeriesEditor config={config} item={seriesItem} close={close} /> : editor !== undefined ? <Editor config={config} item={editor} close={close} /> : <>
+    {colorsOpen ? <CourseColors config={config} close={() => {setColorsOpen(false); setRevision(n => n + 1);}} /> : seriesItem ? <SeriesEditor config={config} item={seriesItem} close={close} /> : editor !== undefined ? <Editor config={config} item={editor} close={close} /> : <>
       {message && <p role="status">{message} {savedDate && config.permissions.view && !period.days.includes(savedDate) &&
         <a href={"?date=" + savedDate}>نمایش هفتهٔ کلاس</a>}</p>}
       <div className="calendar-tools">
         {config.permissions.view && <nav className="period-nav" aria-label="انتخاب هفته">
           <a href={period.previous}>هفتهٔ قبل</a><a href={period.current}>این هفته</a><a href={period.next}>هفتهٔ بعد</a>
         </nav>}
+        {(config.colorPermissions.view || config.colorPermissions.add) && <button className="secondary" onClick={() => {setColorsOpen(true); setMessage("");}}>رنگ کلاس‌ها</button>}
         {config.permissions.add && <button onClick={() => open(null)}>افزودن برنامهٔ کلاس</button>}
       </div>
       {config.permissions.view && (error ? <p role="alert">{error} <button onClick={() => setRevision(n => n + 1)}>تلاش مجدد</button></p>

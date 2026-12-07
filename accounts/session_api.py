@@ -14,7 +14,7 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from academics.models import Course, ImportantFile, Olympiad, Session
-from notices.models import CourseNotice, Notice, TeacherNotice
+from notices.models import CourseNotice, CourseNoticeColor, Notice, TeacherNotice
 from olympiad.staff import capabilities
 from .models import Profile, Teacher
 
@@ -43,6 +43,8 @@ def session_data(request):
                                             (Notice, "staff_notices", "انتشار اطلاعیه‌های دانش‌پژوهان"),
                                             (TeacherNotice, "staff_teacher_notices", "انتشار اطلاعیه‌های اساتید")]:
                     rights = capabilities(user, model)
+                    if model is CourseNotice and not (rights["view"] or rights["add"]):
+                        rights = capabilities(user, CourseNoticeColor)
                     if rights["view"] or rights["add"]:
                         links.append((route, label))
             links.append(("admin:index", "مدیریت سامانه"))

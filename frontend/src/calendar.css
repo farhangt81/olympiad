@@ -27,3 +27,6 @@
   .month-topic { display: none; }
   .weekday, .month-count { font-size: .7rem; }
 }
+
+.month-colors { display: flex; flex-wrap: wrap; gap: .15rem; }
+.month-colors i { width: .65rem; height: .4rem; border-radius: .15rem; border: 1px solid #0002; }

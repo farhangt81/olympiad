@@ -125,6 +125,8 @@ export default function Calendar({ period }: { period: CalendarWindow }) {
           aria-label={fullDate.format(civil(day)) + "، " + number.format(rows.length) + " کلاس"}>
           <b>{dayNumber.format(civil(day))}</b>
           {rows.length > 0 && <><span className="month-count">{number.format(rows.length)} کلاس</span>
+            <span className="month-colors" aria-hidden="true">{Array.from(new Set(rows.map(row => row.color))).map(color =>
+              color && <i key={color} style={{backgroundColor: color}} />)}</span>
             <span className="month-topic">{rows[0].course}</span></>}
         </a>;
       })}

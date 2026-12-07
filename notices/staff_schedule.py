@@ -28,7 +28,7 @@ from olympiad.staff import StaffPagination, StaffPermission, StaffSerializer, ca
 from .calendar import occurrence, occurs_on
 from .calendar_api import calendar_payload, calendar_range
 from .calendar_page import calendar_window
-from .models import CourseNotice, CourseNoticeOverride
+from .models import CourseNotice, CourseNoticeColor, CourseNoticeOverride
 from .series import apply_series_edit, series_version
 
 
@@ -36,14 +36,19 @@ from .series import apply_series_edit, series_version
 @login_required(login_url="login")
 def staff_calendar(request):
     rights = capabilities(request.user, CourseNotice)
-    if not (rights["view"] or rights["add"]):
+    colors = capabilities(request.user, CourseNoticeColor)
+    has_schedule = rights["view"] or rights["add"]
+    if not (has_schedule or colors["view"] or colors["add"]):
         raise PermissionDenied
     classic = reverse("admin:course_notice_calendar" if rights["view"] else "admin:notices_coursenotice_add")
+    if not has_schedule:
+        classic = reverse("admin:notices_coursenoticecolor_changelist" if colors["view"] else "admin:notices_coursenoticecolor_add")
     if not settings.REACT_PORTAL_ENABLED:
         return redirect(classic)
     window = calendar_window({"view": "week", "date": request.GET.get("date")}, timezone.localdate())
     config = {"window": window, "permissions": rights, "url": reverse("staff-schedule-list"),
-              "csrf": get_token(request), "classic": classic}
+              "csrf": get_token(request), "classic": classic, "colorPermissions": colors,
+              "colorsUrl": reverse("staff-calendar-color-list")}
     return render(request, "portal.html", {"schedule": config, "classic_url": classic})
 
 

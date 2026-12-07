@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .calendar import calendar_events, student_series
-from .models import CourseNoticeColor
+from .colors import calendar_colors, event_color
 
 
 def calendar_range(params):
@@ -27,14 +27,10 @@ def calendar_range(params):
 
 def calendar_payload(series, start, end, *, staff=False, include_cancelled=False):
     days = calendar_events(series, start, end, include_cancelled=staff and include_cancelled)
-    course_ids = {row.course.pk for rows in days.values() for row in rows if row.course}
-    colors = {(c, o): color for c, o, color in CourseNoticeColor.objects.filter(
-        course_id__in=course_ids
-    ).values_list("course_id", "olympiad_id", "bg_color")}
+    colors = calendar_colors({row.course.pk if row.course else None for rows in days.values() for row in rows})
     events = []
     for day in sorted(days):
         for row in days[day]:
-            course_id = row.course.pk if row.course else None
             subject = row.olympiad
             event = {
                 "seriesId": row.series_id, "originalDate": row.original_date, "date": day,
@@ -43,7 +39,7 @@ def calendar_payload(series, start, end, *, staff=False, include_cancelled=False
                 "olympiad": subject.name if subject else None,
                 "teacher": row.teacher.name, "topic": row.topic, "periods": row.number_of_period,
                 "moved": row.is_moved, "link": row.course_link,
-                "color": colors.get((course_id, subject.pk if subject else None), colors.get((course_id, None))),
+                "color": event_color(colors, row),
             }
             if staff:
                 event.update(teacherId=row.teacher.pk, olympiadId=subject.pk if subject else None, version=row.version,

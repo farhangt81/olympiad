@@ -48,7 +48,11 @@ Staff can manage a series from any occurrence. The form loads the series default
 | `POST /api/v1/staff/calendar/{id}/following/` | Submit the same fields plus the ISO `original_date`. Set `start_date_jalali` to that same date in the Jalali calendar. The response identifies the affected series. |
 | `DELETE /api/v1/staff/calendar/{id}/` | Submit the version to delete the selected series and its occurrence records. This requires the model’s delete permission. The React editor asks for explicit confirmation. |
 
-Series edits and splits require the model’s change permission. Writes and audit entries commit together. A stale version returns HTTP 409. Course color settings remain in the classic editor.
+Series edits and splits require the model’s change permission. Writes and audit entries commit together. A stale version returns HTTP 409. Staff can manage course colors from the React calendar with the existing calendar-color model permissions. A course and olympiad color takes precedence over that course’s default. Removing the override restores the course default, and removing the default restores the calendar styling. Classes without a course have their own color scopes. The existing Django admin color records are shared by all calendars.
+
+`/api/v1/staff/calendar/colors/` supports paginated reads and creation. Its `choices/` route supplies the course and olympiad options. Write a six-digit `bg_color` with a leading `#`, a `course` ID (or null for unassigned classes), and an optional `olympiad` ID. To edit or delete a color by ID, send its quoted `version` in the `If-Match` header. HTTP 412 asks the editor to reload after a conflicting change. Successful writes record the staff actor in Django admin history.
+
+Phase 6 is complete locally. Phase 7 covers staging verification and cutover.
 
 ## PostgreSQL and Docker release milestones
 
