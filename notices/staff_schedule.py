@@ -1,7 +1,7 @@
 from datetime import date
 
 from django.conf import settings
-from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
+from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
@@ -29,6 +29,7 @@ from .calendar import occurrence, occurs_on
 from .calendar_api import calendar_payload, calendar_range
 from .calendar_page import calendar_window
 from .models import CourseNotice, CourseNoticeOverride
+from .series import apply_series_edit, series_version
 
 
 @never_cache
@@ -67,7 +68,9 @@ class ClassFields(StaffSerializer):
             raise serializers.ValidationError({"course_link": "لینک کلاس باید با http یا https آغاز شود."})
         subject = self.context.get("olympiad_id") or getattr(attrs.get("olympiad"), "pk", None)
         teacher = attrs["teacher"]
-        if subject and teacher.olympiad_id != subject and teacher.pk != self.context.get("current_teacher_id"):
+        legacy_assignment = self.instance and (subject, teacher.pk) == (self.instance.olympiad_id, self.instance.teacher_id)
+        same_teacher = teacher.pk == self.context.get("current_teacher_id") or legacy_assignment
+        if subject and teacher.olympiad_id != subject and not same_teacher:
             raise serializers.ValidationError({"teacher": "استاد باید در المپیاد انتخاب‌شده تدریس کند."})
         return attrs
 
@@ -83,11 +86,49 @@ class SeriesFields(ClassFields):
     def validate(self, attrs):
         attrs = super().validate(attrs)
         weekly, until = attrs.get("repeat_weekly", False), attrs.get("repeat_until")
-        if weekly and (not until or until < attrs["start_date"]):
+        open_ended = self.instance and self.instance.repeat_weekly and self.instance.repeat_until is None
+        if weekly and ((not until and not open_ended) or (until and until < attrs["start_date"])):
             raise serializers.ValidationError({"repeat_until_jalali": "پایان تکرار باید در تاریخ شروع یا پس از آن باشد."})
         if until and not weekly:
             raise serializers.ValidationError({"repeat_until_jalali": "تاریخ پایان فقط برای تکرار هفتگی است."})
         return attrs
+
+
+class SeriesEditFields(SeriesFields):
+    course_link = serializers.URLField(allow_blank=True, allow_null=True, max_length=200)
+    version = serializers.CharField(max_length=100, write_only=True)
+    repeat_weekly = serializers.BooleanField(required=True)
+    repeat_until_jalali = JalaliDateField(source="repeat_until", default=None, allow_null=True)
+
+    class Meta(SeriesFields.Meta):
+        fields = [*SeriesFields.Meta.fields, "version"]
+        extra_kwargs = {**SeriesFields.Meta.extra_kwargs, "olympiad": {"required": True, "allow_null": True}}
+
+    def validate(self, attrs):
+        if attrs.pop("version") != series_version(self.instance):
+            raise ScheduleConflict()
+        return super().validate(attrs)
+
+    def get_fields(self):
+        fields = super().get_fields()
+        if self.instance and self.instance.course_id is None:
+            fields["course"].allow_null = True
+        return fields
+
+
+class FollowingFields(SeriesEditFields):
+    original_date = serializers.DateField()
+
+    class Meta(SeriesEditFields.Meta):
+        fields = [*SeriesEditFields.Meta.fields, "original_date"]
+
+
+class DeleteFields(StaffSerializer):
+    version = serializers.CharField(max_length=100)
+
+    class Meta:
+        model = CourseNotice
+        fields = ["version"]
 
 
 class OccurrenceFields(ClassFields):
@@ -112,7 +153,7 @@ class ScheduleAction(StaffSerializer):
         return attrs
 
 
-class CanEditOccurrence(BasePermission):
+class CanChangeSchedule(BasePermission):
     def has_permission(self, request, view):
         return capabilities(request.user, CourseNotice)["change"]
 
@@ -141,15 +182,58 @@ class StaffSchedule(CourseChoicesMixin, TeacherChoicesMixin, viewsets.GenericVie
         LogEntry.objects.log_actions(request.user.pk, [series], ADDITION)
         return Response({"seriesId": series.pk, "date": series.start_date}, status=201)
 
+    def retrieve(self, request, pk):
+        series = self.get_object()
+        return Response({**SeriesFields(series).data, "teacher_name": series.teacher.name,
+                         "version": series_version(series)})
+
+    def locked_series(self, pk):
+        # Acquire a write lock before reading related changes, including on SQLite.
+        if not self.queryset.filter(pk=pk).update(updated_at=F("updated_at")):
+            raise Http404
+        return self.get_object()
+
+    def save_series(self, request, pk, *, following=False):
+        series = self.locked_series(pk)
+        form_class = FollowingFields if following else SeriesEditFields
+        form = form_class(series, data=request.data)
+        form.is_valid(raise_exception=True)
+        values = dict(form.validated_data)
+        cut = values.pop("original_date", None)
+        if cut is not None:
+            if not occurs_on(series, cut):
+                raise ScheduleConflict()
+            if values["start_date"] != cut:
+                raise serializers.ValidationError({"start_date_jalali": "آغاز این بخش باید تاریخ اصلی جلسهٔ انتخاب‌شده باشد."})
+        target = apply_series_edit(series, values, request.user, cut=cut)
+        return Response({"seriesId": target.pk, "date": target.start_date})
+
+    @transaction.atomic
+    def update(self, request, pk):
+        return self.save_series(request, pk)
+
+    @action(detail=True, methods=["post"], permission_classes=[CanChangeSchedule])
+    @transaction.atomic
+    def following(self, request, pk):
+        return self.save_series(request, pk, following=True)
+
+    @transaction.atomic
+    def destroy(self, request, pk):
+        form = DeleteFields(data=request.data)
+        form.is_valid(raise_exception=True)
+        series = self.locked_series(pk)
+        if form.validated_data["version"] != series_version(series):
+            raise ScheduleConflict()
+        LogEntry.objects.log_actions(request.user.pk, [series], DELETION)
+        series.delete()
+        return Response(status=204)
+
     def locked_occurrence(self, pk, original_date):
         try:
             original = date.fromisoformat(original_date)
         except ValueError:
             raise Http404
-        # Acquire a write lock before reading related changes, including on SQLite.
-        if not self.queryset.filter(pk=pk).update(updated_at=F("updated_at")):
-            raise Http404
-        series = self.get_object()
+        series = self.locked_series(pk)
         move = series.moves.select_for_update().filter(original_date=original).first()
         cancellation = None
         change = move
@@ -161,7 +245,7 @@ class StaffSchedule(CourseChoicesMixin, TeacherChoicesMixin, viewsets.GenericVie
         current = occurrence(series, original, move.new_date if move else original, change, cancellation=cancellation)
         return series, change, current
 
-    @action(detail=True, methods=["put"], permission_classes=[CanEditOccurrence],
+    @action(detail=True, methods=["put"], permission_classes=[CanChangeSchedule],
             url_path=r"occurrences/(?P<original_date>[0-9]{4}-[0-9]{2}-[0-9]{2})")
     @transaction.atomic
     def edit_occurrence(self, request, pk, original_date):

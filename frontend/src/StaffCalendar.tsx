@@ -1,19 +1,19 @@
 import { useState, type FormEvent } from "react";
-import TeacherPicker from "./TeacherPicker";
+import SeriesEditor from "./SeriesEditor";
+import { ClassInputs, RecurrenceInputs, type Choices } from "./ScheduleFields";
 import { readError, useStaffData } from "./staffApi";
 import "./staff.css";
 import "./calendar.css";
 
-type Config = {
+export type Config = {
   window: { start: string; end: string; today: string; days: string[]; previous: string; next: string; current: string };
-  permissions: { view: boolean; change: boolean; add: boolean }; url: string; csrf: string; classic: string;
+  permissions: { view: boolean; change: boolean; add: boolean; delete: boolean }; url: string; csrf: string; classic: string;
 };
-type Item = {
+export type Item = {
   date: string; originalDate: string; seriesId: number; version: string; moved: boolean; cancelled: boolean; course: string | null;
   semester: number | null; olympiad: string | null; olympiadId: number | null; teacherId: number;
   teacher: string; topic: string; start: string; end: string; periods: number; link: string | null; color: string | null;
 };
-type Choices = { courses: { id: number; name: string; semester: number }[]; olympiads: { id: number; name: string }[] };
 const longDate = new Intl.DateTimeFormat("fa-IR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const inputDate = new Intl.DateTimeFormat("fa-IR-u-nu-latn", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "UTC" });
 const civil = (iso: string) => new Date(iso + "T12:00:00Z");
@@ -82,27 +82,13 @@ function Editor({ config, item, close }: {
       {operation === "move" && <label>تاریخ جدید (شمسی)<input name="new_date_jalali" dir="ltr" placeholder="۱۴۰۵/۰۹/۲۸" required /></label>}
       {operation === "restore" && item && <p>جلسه با مشخصات اصلی کلاس در {longDate.format(civil(item.originalDate))} برگزار خواهد شد.</p>}
       {operation === "cancel" && <p>این جلسه از تقویم دانش‌پژوهان حذف می‌شود.</p>}
-      {!item && <>
-        <label htmlFor="schedule-course">کلاس</label><select id="schedule-course" name="course" required defaultValue=""><option value="">انتخاب کنید</option>
-          {choices?.courses.map(c => <option key={c.id} value={c.id}>{c.name} · {c.semester}</option>)}</select>
-        <label htmlFor="schedule-subject">المپیاد</label><select id="schedule-subject" value={subject} onChange={e => setSubject(e.target.value)}>
-          <option value="">عمومی</option>{choices?.olympiads.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
-        {choiceError && <p role="alert">{choiceError} <button type="button" onClick={() => setAttempt(n => n + 1)}>تلاش مجدد</button></p>}
-        <label>تاریخ شروع (شمسی)<input name="start_date_jalali" dir="ltr" defaultValue={inputDate.format(civil(initialDate))} required /></label>
-        <label htmlFor="schedule-repeat">تکرار</label><select id="schedule-repeat" value={weekly ? "weekly" : "once"} onChange={e => setWeekly(e.target.value === "weekly")}>
-          <option value="once">یک جلسه</option><option value="weekly">هفتگی</option></select>
-        {weekly && <label>آخرین تاریخ تکرار (شمسی)<input name="repeat_until_jalali" dir="ltr" placeholder="۱۴۰۵/۰۹/۲۸" required /></label>}
-      </>}
-      {operation === "edit" && <>
-        <TeacherPicker key={subject} url={config.url} subject={subject} initial={item ? {id: item.teacherId, name: item.teacher} : null} />
-        <label>مبحث<input name="topic" defaultValue={item?.topic} maxLength={200} /></label>
-        <div className="record-fields">
-          <label>زمان شروع<input type="time" name="starts_at" step="any" required defaultValue={item?.start} /></label>
-          <label>زمان پایان<input type="time" name="ends_at" step="any" required defaultValue={item?.end} /></label>
-          <label>تعداد زنگ<input type="number" name="number_of_period" min="1" max="32767" required defaultValue={item?.periods ?? 1} /></label>
-        </div>
-        <label>لینک کلاس<input type="url" name="course_link" dir="ltr" defaultValue={item?.link ?? ""} maxLength={200} /></label>
-      </>}
+      {!item && <RecurrenceInputs choices={choices} subject={subject} setSubject={setSubject}
+        weekly={weekly} setWeekly={setWeekly} initialDate={inputDate.format(civil(initialDate))} />}
+      {choiceError && <p role="alert">{choiceError} <button type="button" onClick={() => setAttempt(n => n + 1)}>تلاش مجدد</button></p>}
+      {operation === "edit" && <ClassInputs url={config.url} subject={subject} initial={item && {
+        teacher: item.teacherId, teacher_name: item.teacher, topic: item.topic, starts_at: item.start,
+        ends_at: item.end, number_of_period: item.periods, course_link: item.link,
+      }} />}
     </fieldset>
     {error && <p className="error" role="alert">{error}</p>}
     <div className="staff-actions">
@@ -116,6 +102,7 @@ function Editor({ config, item, close }: {
 export default function StaffCalendar({config}: {config: Config}) {
   const period = config.window;
   const [editor, setEditor] = useState<Item | null | undefined>();
+  const [seriesItem, setSeriesItem] = useState<Item | null>(null);
   const [revision, setRevision] = useState(0);
   const [message, setMessage] = useState("");
   const [savedDate, setSavedDate] = useState("");
@@ -123,11 +110,11 @@ export default function StaffCalendar({config}: {config: Config}) {
     ? config.url + "?" + new URLSearchParams({from: period.start, to: period.end, include_cancelled: "1"}) : null, revision);
   function open(item: Item | null) { setMessage(""); setSavedDate(""); setEditor(item); }
   function close(text: string, date = "") {
-    setEditor(undefined); setRevision(n => n + 1); setMessage(text); setSavedDate(date);
+    setEditor(undefined); setSeriesItem(null); setRevision(n => n + 1); setMessage(text); setSavedDate(date);
   }
   return <div className="content-page staff-catalog">
     <header><a href="/">میز کار</a><h1>تقویم کلاس‌ها</h1></header>
-    {editor !== undefined ? <Editor config={config} item={editor} close={close} /> : <>
+    {seriesItem ? <SeriesEditor config={config} item={seriesItem} close={close} /> : editor !== undefined ? <Editor config={config} item={editor} close={close} /> : <>
       {message && <p role="status">{message} {savedDate && config.permissions.view && !period.days.includes(savedDate) &&
         <a href={"?date=" + savedDate}>نمایش هفتهٔ کلاس</a>}</p>}
       <div className="calendar-tools">
@@ -148,7 +135,10 @@ export default function StaffCalendar({config}: {config: Config}) {
               <p>{row.teacher} {row.topic && " · " + row.topic}</p>
               {row.cancelled && <p><strong>لغو شده</strong></p>}
               {row.moved && <p>جابه‌جا شده از {longDate.format(civil(row.originalDate))}</p>}
-              {config.permissions.change && <button className="secondary" onClick={() => open(row)}>{row.cancelled ? operationLabels.restore : "ویرایش همین جلسه"}</button>}
+              <div className="staff-actions">{config.permissions.change && <button className="secondary" onClick={() => open(row)}>{row.cancelled ? operationLabels.restore : "ویرایش همین جلسه"}</button>}
+                {(config.permissions.change || config.permissions.delete) && <button className="secondary"
+                  onClick={() => {setMessage(""); setSeriesItem(row);}}>مدیریت برنامهٔ کلاس</button>}
+              </div>
             </article>)}
           </section>;
         }))}

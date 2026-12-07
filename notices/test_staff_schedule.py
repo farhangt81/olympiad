@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
+from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.contrib.auth.models import Permission, User
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -230,3 +230,104 @@ class StaffScheduleTests(TestCase):
         self.assertEqual(self.events(), [edited])
         self.assertFalse(CourseNoticeMove.objects.exists())
         self.assertFalse(CourseNoticeException.objects.exists())
+
+    def series_details(self, pk):
+        url = reverse("staff-schedule-detail", args=[pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+        self.assertEqual(data.pop("teacher_name"), self.teacher.name)
+        return url, data
+
+    def test_following_uses_original_dates_and_preserves_adjustments(self):
+        self.grant("add", "change")
+        pk = self.create(repeat_weekly=True, repeat_until_jalali="۱۴۰۵/۰۱/۲۹").json()["seriesId"]
+        series = CourseNotice.objects.get(pk=pk)
+        # One arrival on each side of the split comes from the opposite side.
+        for source, dest in [("2026-03-21", "2026-04-02"), ("2026-03-28", "2026-03-24")]:
+            CourseNoticeMove.objects.create(series=series, original_date=source, new_date=dest, topic="Algebra")
+            CourseNoticeException.objects.create(series=series, date=source)
+        CourseNoticeException.objects.create(series=series, date="2026-04-04")
+        CourseNoticeOverride.objects.create(series=series, date="2026-04-11", topic="Exam", starts_at="09:00")
+        _, data = self.series_details(pk)
+        split_url = reverse("staff-schedule-following", args=[pk])
+        data.update(original_date="2026-03-28", start_date_jalali="1405/01/08", topic="Geometry", starts_at="08:30")
+        response = self.client.post(split_url, data, content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        new_pk = response.json()["seriesId"]
+        self.assertNotEqual(new_pk, pk)
+        self.assertEqual(self.client.post(split_url, data, content_type="application/json").status_code, 409)
+        self.assertEqual(CourseNotice.objects.count(), 2)
+        series.refresh_from_db()
+        tail = CourseNotice.objects.get(pk=new_pk)
+        self.assertEqual((series.repeat_until.isoformat(), tail.start_date.isoformat(), tail.repeat_until.isoformat()),
+                         ("2026-03-27", "2026-03-28", "2026-04-18"))
+        self.assertEqual((series.updated_by, tail.created_by, tail.updated_by), (self.staff,) * 3)
+        rows = self.student_events({"from": "2026-03-21", "to": "2026-04-20"})
+        self.assertEqual([(r["date"], r["seriesId"], r["topic"], r["start"]) for r in rows], [
+            ("2026-03-24", new_pk, "Geometry", "08:30:00"), ("2026-04-02", pk, "Algebra", "09:00:00"),
+            ("2026-04-11", new_pk, "Exam", "08:30:00"), ("2026-04-18", new_pk, "Geometry", "08:30:00")])
+        self.assertEqual(tail.exceptions.count(), 2)
+        self.assertEqual(list(LogEntry.objects.order_by("pk").values_list("action_flag", flat=True)), [ADDITION, CHANGE, ADDITION])
+
+    def test_first_occurrence_whole_series_and_legacy_open_end(self):
+        self.grant("add", "change")
+        pk = self.create().json()["seriesId"]
+        CourseNotice.objects.filter(pk=pk).update(course=None, repeat_weekly=True)
+        url, data = self.series_details(pk)
+        self.assertIsNone(data["repeat_until_jalali"])
+        # A first-date edit keeps the identity, even for an open-ended legacy series.
+        response = self.client.post(url + "following/", data | {"original_date": "2026-03-21", "topic": "Spring"},
+                                    content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["seriesId"], pk)
+        self.assertEqual(CourseNotice.objects.count(), 1)
+        url, data = self.series_details(pk)
+        data.update(course=self.course.pk, start_date_jalali="1405/01/02", repeat_until_jalali="1405/01/10")
+        self.assertEqual(self.client.put(url, data, content_type="application/json").status_code, 200)
+        self.assertEqual([r["date"] for r in self.student_events()], ["2026-03-22", "2026-03-29"])
+
+    def test_conflicts_and_delete_scope_permissions_and_audit(self):
+        self.grant("add", "change")
+        pk = self.create(repeat_weekly=True, repeat_until_jalali="1405/01/15").json()["seriesId"]
+        neighbour = self.create(topic="Other").json()["seriesId"]
+        url, old = self.series_details(pk)
+        CourseNoticeMove.objects.create(series_id=pk, original_date="2026-04-04", new_date="2026-04-06")
+        CourseNoticeException.objects.create(series_id=pk, date="2026-04-04")
+        CourseNoticeOverride.objects.create(series_id=pk, date="2026-03-21", topic="Review")
+        self.assertEqual(self.client.put(url, old, content_type="application/json").status_code, 409)
+        url, data = self.series_details(pk)
+        response = self.client.put(url, data | {"repeat_until_jalali": "1405/01/09"}, content_type="application/json")
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(self.client.delete(url, {"version": data["version"]}, content_type="application/json").status_code, 403)
+        self.staff.user_permissions.clear()
+        self.grant("view", "delete")
+        self.assertEqual(self.client.post(url + "following/", data, content_type="application/json").status_code, 403)
+        self.assertEqual(self.client.put(url, data, content_type="application/json").status_code, 403)
+        self.assertEqual(self.client.delete(url, {"version": old["version"]}, content_type="application/json").status_code, 409)
+        self.assertEqual(self.client.delete(url, {}, content_type="application/json").status_code, 400)
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(self.staff)
+        self.assertEqual(strict.delete(url, {"version": data["version"]}, content_type="application/json").status_code, 403)
+        response = self.client.delete(url, {"version": data["version"]}, content_type="application/json")
+        self.assertEqual(response.status_code, 204, response.content)
+        self.assertEqual(self.client.delete(url, {"version": data["version"]}, content_type="application/json").status_code, 404)
+        for model in (CourseNoticeMove, CourseNoticeOverride, CourseNoticeException):
+            self.assertFalse(model.objects.filter(series_id=pk).exists())
+        self.assertEqual([r["seriesId"] for r in self.student_events()], [neighbour])
+        self.assertTrue(LogEntry.objects.filter(user=self.staff, object_id=str(pk), action_flag=DELETION).exists())
+
+    def test_split_rejects_invalid_cut_and_rolls_back_late_failure(self):
+        self.grant("add", "change")
+        pk = self.create(repeat_weekly=True, repeat_until_jalali="1405/01/15").json()["seriesId"]
+        CourseNoticeOverride.objects.create(series_id=pk, date="2026-03-28", topic="Exam")
+        url, data = self.series_details(pk)
+        data.update(original_date="2026-03-28", start_date_jalali="1405/01/08")
+        for change, code in [({"original_date": "2026-03-29"}, 409), ({"start_date_jalali": "1405/01/09"}, 400)]:
+            self.assertEqual(self.client.post(url + "following/", data | change, content_type="application/json").status_code, code)
+        with patch.object(LogEntry.objects, "log_actions", side_effect=RuntimeError("audit failure")):
+            with self.assertRaisesMessage(RuntimeError, "audit failure"):
+                self.client.post(url + "following/", data, content_type="application/json")
+        self.assertEqual(CourseNotice.objects.count(), 1)
+        self.assertEqual(CourseNoticeOverride.objects.get().series_id, pk)
+        self.assertEqual(self.series_details(pk)[1]["version"], data["version"])

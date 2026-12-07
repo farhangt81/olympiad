@@ -37,7 +37,18 @@ Phase 5 is implemented locally. The React and classic Excel imports use one tran
 
 Staff can open a Saturday-first weekly calendar at `/staff/calendar/`, create a one-off or weekly class with Jalali dates, and edit the details of one occurrence. The staff and student calendars share occurrence expansion. The editor identifies a moved session by its original date, checks for intervening changes, and records the actor in Django admin history. Staff can cancel a single occurrence, move it (including a second move), or restore a moved or cancelled class to the original date and series details. The staff calendar displays cancellations on their original dates. Students see only scheduled occurrences.
 
-The occurrence endpoint accepts `POST /api/v1/staff/calendar/{seriesId}/occurrences/{originalDate}/` with the current staff event’s `version` and an `action` of `cancel`, `move`, or `restore`. A move also requires `new_date_jalali` in year/month/day format. Staff calendar reads can include cancellations with `include_cancelled=1`. Changes to following occurrences or the whole series, series deletion, and course color settings remain in the classic editor.
+The occurrence endpoint accepts `POST /api/v1/staff/calendar/{seriesId}/occurrences/{originalDate}/` with the current staff event’s `version` and an `action` of `cancel`, `move`, or `restore`. A move also requires `new_date_jalali` in year/month/day format. Staff calendar reads can include cancellations with `include_cancelled=1`.
+
+Staff can manage a series from any occurrence. The form loads the series defaults. An edit to this and following classes splits on the selected occurrence’s **original date**, including when the class was moved. Starting on the first date updates the existing series in place. Later cancellations, moves, and overrides follow their original occurrences into the new series. Edits update fields that matched the former defaults and preserve individually different values. Recurrence changes that would drop a saved exception or introduce a conflict with a move return a validation error.
+
+| Series request | Behavior |
+|---|---|
+| `GET /api/v1/staff/calendar/{id}/` | Read the defaults and a version covering the series and its occurrence changes. |
+| `PUT /api/v1/staff/calendar/{id}/` | Update the whole series with the writable series fields and version. |
+| `POST /api/v1/staff/calendar/{id}/following/` | Submit the same fields plus the ISO `original_date`. Set `start_date_jalali` to that same date in the Jalali calendar. The response identifies the affected series. |
+| `DELETE /api/v1/staff/calendar/{id}/` | Submit the version to delete the selected series and its occurrence records. This requires the model’s delete permission. The React editor asks for explicit confirmation. |
+
+Series edits and splits require the model’s change permission. Writes and audit entries commit together. A stale version returns HTTP 409. Course color settings remain in the classic editor.
 
 ## PostgreSQL and Docker release milestones
 

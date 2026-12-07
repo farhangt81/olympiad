@@ -20,3 +20,4 @@
 .record-fields label { margin-top: 0; }
 .record-fields dd { margin: 0; overflow-wrap: anywhere; }
 .record-fields dt { color: #465e65; }
+.staff-card input.confirm-series-delete { width: auto; min-height: auto; }
