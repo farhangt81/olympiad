@@ -106,6 +106,27 @@ With only the login switch off, Django serves the classic sign-in form at the us
 
 The notice feeds keep the same 20-item pages (for example `?page=2`) and audience rules in both views. Course materials use the same enrolled-course and support-course lookup. `DJANGO_REACT_PORTAL=False` takes precedence over every individual flag. The classic login is also available at `/account/classic/login/`.
 
+### Rehearse all workflow switches
+
+The browser rehearsal exercises all 15 switches at 390px and 1280px. It checks an all-React baseline, turns off each workflow in turn while restoring its predecessor, rolls back all individual switches together, tests the master switch with all individual switches on, and restores React. Each of the 19 stages checks all workflows. A guest signs in through a bookmarked calendar and signs out. Student, teacher, dual-role, and limited-staff sessions stay open across restarts.
+
+**Isolated rehearsal.** With the project Python environment active, run these commands from the repository root.
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run build
+(cd frontend && npx playwright install chromium)
+npm --prefix frontend run rehearse
+```
+
+Set `PYTHON` to the project interpreter if it differs from `python3`. To use an installed Google Chrome, set `REHEARSAL_BROWSER_CHANNEL=chrome` and skip the Chromium download. The runner creates a temporary SQLite database, seeds synthetic accounts, collects and checks release assets, and restarts a private loopback Django server with debug off. A course edit made in classic admin during rollback must retain its ID and updated semester through the final React check. The temporary directory is removed when the command completes.
+
+**Hosted staging rehearsal.** Use a disposable staging instance of the release with its own freshly migrated, empty application database. Build and serve the collected assets as described above. Keep the database, Django signing key and origin stable throughout the exercise.
+
+1. On staging, supply a generated `REHEARSAL_PASSWORD` through the environment and run `python manage.py shell < frontend/rehearsal/seed.py` from the release checkout once. Use that same secret on the browser runner. The fixture creates the four synthetic logins and the records that the browser expects. It refuses to overwrite an existing dataset.
+2. From the browser runner, start `npm --prefix frontend run rehearse -- --staging https://your-staging-host` in an interactive terminal. At each prompt, apply the displayed environment changes to staging, restart every Django worker, wait for the instance to be ready, and press Enter. The runner checks the actual origin while keeping the same browser sessions. It creates login sessions and reads fixture records. The course-edit check runs only in the isolated rehearsal.
+3. Record the deployed commit, staging origin, date, and the 19 `PASS` lines for sign-off. The checks include visible fixture records in both interfaces, page-two notice bookmarks, the selected calendar week, profile import and course color screens, role-specific workspace links, and denied access for the wrong role. On failure the command exits nonzero. Record the failing stage, restore the last verified flag configuration across the workers, and rerun from the baseline after correcting the issue. The successful final stage leaves the rehearsal instance on React.
+
 ## Backend checks
 
 ```sh

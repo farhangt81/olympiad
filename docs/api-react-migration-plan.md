@@ -66,7 +66,7 @@ Each of the eight staff management screens and the staff calendar editor now has
 
 Login and workspace navigation have independent switches at the existing URLs. Django can serve the sign-in form or the workspace menu while individual workflow pages use React. Both workspace implementations use the same permission-filtered destinations. A local Chrome rehearsal exercised all four combinations at 390px and 1280px, followed a staff bookmark through sign-in, and verified signed-in sessions across restarts and sign-out across tabs.
 
-Staging sign-off, production rollout, and retirement of classic screens remain pending.
+The [staging rehearsal](../README.md#rehearse-all-workflow-switches) covers all 15 workflow switches in one browser run, including mixed modes, whole-portal rollback, and restoration. It can start an isolated release with synthetic data or drive a hosted staging instance while an operator restarts its workers. Hosted staging sign-off, production rollout, and retirement of classic screens remain pending.
 
 ## PostgreSQL and Docker release milestones
 
