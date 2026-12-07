@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from academics.models import Course, Olympiad
 from accounts.models import Profile, Teacher
-from .calendar_page import calendar_window
+from .calendar_window import calendar_window
 from .models import CourseNotice, CourseNoticeColor, CourseNoticeException, CourseNoticeMove, CourseNoticeOverride
 
 

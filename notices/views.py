@@ -1,14 +1,14 @@
 from .feeds import visible_notices
 from .calendar import calendar_events, student_series
+from .calendar_window import calendar_window, saturday
 from django.shortcuts import render
 from django.views.generic.list import ListView
 from .models import Notice, TeacherNotice, CourseNotice, CourseNoticeException, CourseNoticeOverride, CourseNoticeMove
 from accounts.models import Profile
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import models
-from datetime import timedelta
+from datetime import date, timedelta
 from django.utils import timezone
-from datetime import timedelta
 from types import SimpleNamespace
 
 # Create your views here.
@@ -363,10 +363,6 @@ def calendar_view(request):
             py = gdate.weekday()
             return {5: 1, 6: 2, 0: 3, 1: 4, 2: 5, 3: 6, 4: 7}[py]
 
-        def start_of_week_saturday(gdate):
-            dnum = model_day_num_from_date(gdate)
-            return gdate - timedelta(days=(dnum - 1))
-
         def shamsi_label_date(gdate):
             jdate = jdatetime.date.fromgregorian(date=gdate)
             month_fa = PERSIAN_MONTHS[jdate.month]
@@ -378,10 +374,11 @@ def calendar_view(request):
             return f"{month_fa} {jdate.year}"
 
         # ---------------- Querystring (view + filters) ----------------
-        view_mode = (request.GET.get("view") or "day").strip().lower()
-        if view_mode not in ("week", "day", "month"):
-            view_mode = "week"
-        
+        today = timezone.localdate()
+        window = calendar_window(request.GET, today)
+        view_mode = window["mode"]
+        ref_date = date.fromisoformat(window["anchor"])
+
         def build_url(params: dict):
             merged = {}
             merged.update(params)
@@ -393,7 +390,6 @@ def calendar_view(request):
 
         colors = calendar_colors()
 
-        today = timezone.localdate()
         today_gdate = today
 
         # ---------------- Common context (ALWAYS define urls) ----------------
@@ -410,31 +406,11 @@ def calendar_view(request):
 
         # ======================= MONTH VIEW =======================
         if view_mode == "month":
-            jy = request.GET.get("jy")
-            jm = request.GET.get("jm")
-
-            if jy and jm:
-                try:
-                    jy = int(jy)
-                    jm = int(jm)
-                except Exception:
-                    j_today = jdatetime.date.fromgregorian(date=today)
-                    jy, jm = j_today.year, j_today.month
-            else:
-                j_today = jdatetime.date.fromgregorian(date=today)
-                jy, jm = j_today.year, j_today.month
-
-            j_month_start = jdatetime.date(jy, jm, 1)
-            if jm == 12:
-                j_month_end = jdatetime.date(jy + 1, 1, 1) - timedelta(days=1)
-            else:
-                j_month_end = jdatetime.date(jy, jm + 1, 1) - timedelta(days=1)
-
-            month_start = j_month_start.togregorian()
-            month_end = j_month_end.togregorian()
-
-            grid_start = start_of_week_saturday(month_start)
-            grid_end = start_of_week_saturday(month_end) + timedelta(days=7)
+            month = jdatetime.date.fromgregorian(date=ref_date)
+            jy, jm = month.year, month.month
+            month_start = month.replace(day=1).togregorian()
+            grid_start = date.fromisoformat(window["start"])
+            grid_end = date.fromisoformat(window["end"])
 
             events_by_date = calendar_events(qs, grid_start, grid_end)
             grid_days = [grid_start + timedelta(days=i) for i in range((grid_end - grid_start).days)]
@@ -500,27 +476,7 @@ def calendar_view(request):
             return TemplateResponse(request, "notices/student_calendar.html", ctx)
         
         # ======================= WEEK / DAY VIEW =======================
-        date_param = (request.GET.get("date") or "").strip()
-        week_param = (request.GET.get("week") or "").strip()
-
-        if view_mode == "day":
-            if date_param:
-                try:
-                    ref_date = timezone.datetime.strptime(date_param, "%Y-%m-%d").date()
-                except Exception:
-                    ref_date = today
-            else:
-                ref_date = today
-        else:
-            if week_param:
-                try:
-                    ref_date = timezone.datetime.strptime(week_param, "%Y-%m-%d").date()
-                except Exception:
-                    ref_date = today
-            else:
-                ref_date = today
-
-        week_start = start_of_week_saturday(ref_date)
+        week_start = saturday(ref_date)
         week_end = week_start + timedelta(days=7)
         week_end_display = week_start + timedelta(days=6)
 

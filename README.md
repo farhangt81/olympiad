@@ -66,7 +66,21 @@ Run `python manage.py migrate` before using the materials screen. Migration 0019
 
 The calendar supports a daily agenda, Saturday-first weeks, and Jalali months. Selecting a month cell opens that day's classes. Existing bookmarks using `week` or `jy` and `jm` work, and the classic calendar is available at `/notice/calendar/classic/`. The read-only `GET /api/v1/calendar/?from=2026-03-21&to=2026-03-28` endpoint takes an inclusive start and exclusive end in Tehran dates, up to 42 days. Each event includes its effective date and time, and the series ID and original date identify the occurrence across moves.
 
-For deployment, build before `collectstatic`, include `frontend/dist/portal.html` in the application release, and serve the collected assets under `/static/`. Django selects the React interface when the built entry document exists at startup. Set `DJANGO_REACT_PORTAL=False` and restart Django to roll back to the classic screens. The classic sign-in form is also available at `/account/classic/login/`.
+### Release assets and student calendar rollback
+
+Build with the lockfile and collect the assets into a directory for this release. Run from the repository root with the Django environment configured.
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run build
+export DJANGO_STATIC_ROOT="$PWD/.local/release-static"
+python manage.py collectstatic --noinput
+DJANGO_REACT_PORTAL=True python manage.py check --deploy --tag staticfiles
+```
+
+Include the Django application templates and the collected static directory in the same release. Mount the directory at `DJANGO_STATIC_ROOT` for Django and serve it at `/static/` on the same origin. The `portal/manifest.json` inside it resolves the hashed script, stylesheet, logo, and font. The release runtime can run without Node or `frontend/dist`. Debug-mode development uses the current Vite build.
+
+The portal defaults to React when a built or collected manifest exists. To switch only the student calendar to the classic view, set `DJANGO_REACT_STUDENT_CALENDAR=False` and restart Django. Restore the setting to `True` and restart to re-enable React at the same URL. Both views use the same enrollment records, schedules, and date parameters. `DJANGO_REACT_PORTAL=False` takes precedence for a portal-wide rollback. The classic login is also available at `/account/classic/login/`.
 
 ## Backend checks
 

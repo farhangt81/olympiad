@@ -1,10 +1,12 @@
+{% load static portal_assets %}{% portal_entry as entry %}
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>سامانهٔ المپیاد طلایی‌ها</title>
-  <script type="module" src="/src/main.tsx"></script>
+  {% for path in entry.css %}<link rel="stylesheet" href="{% static path %}">{% endfor %}
+  <script type="module" src="{% static entry.script %}"></script>
 </head>
 <body>
   {% if schedule %}{{ schedule|json_script:"staff-schedule" }}{% endif %}

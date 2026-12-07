@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'olympiad.apps.OlympiadConfig',
     'accounts',
     'notices',
     'academics',
@@ -60,16 +61,20 @@ MIDDLEWARE = [
 ]
 
 FRONTEND_BUILD = BASE_DIR / "frontend" / "dist"
+STATIC_ROOT = Path(config("DJANGO_STATIC_ROOT", default=str(BASE_DIR / "static")))
 REACT_PORTAL_ENABLED = config(
-    "DJANGO_REACT_PORTAL", default=(FRONTEND_BUILD / "portal.html").is_file(), cast=bool
+    "DJANGO_REACT_PORTAL",
+    default=(FRONTEND_BUILD / "manifest.json").is_file() or (STATIC_ROOT / "portal" / "manifest.json").is_file(),
+    cast=bool,
 )
+REACT_STUDENT_CALENDAR_ENABLED = config("DJANGO_REACT_STUDENT_CALENDAR", default=True, cast=bool)
 
 ROOT_URLCONF = 'olympiad.urls'
 
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [BASE_DIR / 'templates', FRONTEND_BUILD],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -133,11 +138,10 @@ STATICFILES_DIRS = [
     BASE_DIR / 'static_css'
 ]
 
-if (FRONTEND_BUILD / "assets").is_dir():
-    STATICFILES_DIRS.append(("portal/assets", FRONTEND_BUILD / "assets"))
+if (FRONTEND_BUILD / "manifest.json").is_file():
+    STATICFILES_DIRS.append(("portal", FRONTEND_BUILD))
 
 STATIC_URL = 'static/'
-STATIC_ROOT = BASE_DIR / 'static'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

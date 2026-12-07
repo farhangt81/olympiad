@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  base: "/static/portal/",
-  build: { rollupOptions: { input: "portal.html" } },
+  base: "./",
+  build: { manifest: "manifest.json", rollupOptions: { input: "src/main.tsx" } },
 });

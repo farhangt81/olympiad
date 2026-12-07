@@ -27,7 +27,7 @@ from academics.validation import JalaliDateField
 from olympiad.staff import StaffPagination, StaffPermission, StaffSerializer, capabilities
 from .calendar import occurrence, occurs_on
 from .calendar_api import calendar_payload, calendar_range
-from .calendar_page import calendar_window
+from .calendar_window import calendar_window
 from .models import CourseNotice, CourseNoticeColor, CourseNoticeOverride
 from .series import apply_series_edit, series_version
 
