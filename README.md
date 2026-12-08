@@ -142,3 +142,7 @@ The tests create synthetic users and enrollments in Django's test database. Uplo
 Before deploying this branch to an existing installation, configure `DJANGO_SECRET_KEY` and the three `PARSPACK_FTP_*` connection values through the deployment secret store. Coordinate rotation of the previously committed credentials with the deployment owner. Signing-key rotation can invalidate existing sessions and reset links. Verify a new login and an authorized upload after rotation. The public file base URL and remote directory can be overridden with `PARSPACK_PUBLIC_URL` and `PARSPACK_FTP_DIR`.
 
 The default settings run with debug disabled, log to the console, and accept host and trusted-origin lists through `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS`. The current runtime uses SQLite. The production PostgreSQL cutover and Docker deployment are scheduled in the [migration plan](docs/api-react-migration-plan.md).
+
+### Local PostgreSQL preview
+
+The local Docker preview listens at `http://127.0.0.1:8017/`. Compose uses the existing `olympiad-phase7-preview` project and its named database and media volumes. Run `docker compose -f compose.preview.yaml up --build -d --wait` to update the application. For a fresh installation, create private files under `.local/docker-preview/`: put `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` in `postgres.env` and a generated `DJANGO_SECRET_KEY` in `backup-runtime.env`. Keep database snapshots and credentials in this Git-ignored directory.
