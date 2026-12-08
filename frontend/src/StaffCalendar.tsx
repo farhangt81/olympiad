@@ -4,6 +4,7 @@ import SeriesEditor from "./SeriesEditor";
 import { ClassInputs, RecurrenceInputs, type Choices } from "./ScheduleFields";
 import { readError, useStaffData } from "./staffApi";
 import "./staff.css";
+import { CalendarHeader, PeriodNav, Timetable } from "./Timetable";
 import "./calendar.css";
 
 type Permissions = { view: boolean; change: boolean; add: boolean; delete: boolean };
@@ -17,6 +18,7 @@ export type Item = {
   teacher: string; topic: string; start: string; end: string; periods: number; link: string | null; color: string | null;
 };
 const longDate = new Intl.DateTimeFormat("fa-IR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const weekDate = new Intl.DateTimeFormat("fa-IR", { day: "numeric", month: "long", timeZone: "UTC" });
 const inputDate = new Intl.DateTimeFormat("fa-IR-u-nu-latn", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "UTC" });
 const civil = (iso: string) => new Date(iso + "T12:00:00Z");
 type Operation = "edit" | "cancel" | "move" | "restore";
@@ -115,37 +117,26 @@ export default function StaffCalendar({config}: {config: Config}) {
   function close(text: string, date = "") {
     setEditor(undefined); setSeriesItem(null); setRevision(n => n + 1); setMessage(text); setSavedDate(date);
   }
-  return <div className="content-page staff-catalog">
-    <header><a href="/">میز کار</a><h1>تقویم کلاس‌ها</h1></header>
+  return <div className="calendar staff-catalog">
+    <CalendarHeader title="تقویم کلاس‌ها" />
     {colorsOpen ? <CourseColors config={config} close={() => {setColorsOpen(false); setRevision(n => n + 1);}} /> : seriesItem ? <SeriesEditor config={config} item={seriesItem} close={close} /> : editor !== undefined ? <Editor config={config} item={editor} close={close} /> : <>
       {message && <p role="status">{message} {savedDate && config.permissions.view && !period.days.includes(savedDate) &&
         <a href={"?date=" + savedDate}>نمایش هفتهٔ کلاس</a>}</p>}
-      <div className="calendar-tools">
-        {config.permissions.view && <nav className="period-nav" aria-label="انتخاب هفته">
-          <a href={period.previous}>هفتهٔ قبل</a><a href={period.current}>این هفته</a><a href={period.next}>هفتهٔ بعد</a>
-        </nav>}
+      <div className="planner-tools">
+        {config.permissions.view && <div className="period-heading"><h2>{weekDate.format(civil(period.start))} تا {weekDate.format(civil(period.days.at(-1)!))}</h2>
+          <PeriodNav {...period} unit="هفته" /></div>}
+        <div className="staff-actions">
         {(config.colorPermissions.view || config.colorPermissions.add) && <button className="secondary" onClick={() => {setColorsOpen(true); setMessage("");}}>رنگ کلاس‌ها</button>}
         {config.permissions.add && <button onClick={() => open(null)}>افزودن برنامهٔ کلاس</button>}
+        </div>
       </div>
       {config.permissions.view && (error ? <p role="alert">{error} <button onClick={() => setRevision(n => n + 1)}>تلاش مجدد</button></p>
-        : !data ? <p role="status">در حال دریافت برنامه…</p> : period.days.map(day => {
-          const events = data.events.filter(row => row.date === day);
-          return <section className="agenda-day" key={day}><h2>{longDate.format(civil(day))}</h2>
-            {!events.length && <p className="empty-day">کلاسی ثبت نشده است.</p>}
-            {events.map(row => <article className="class-card" key={row.seriesId + "/" + row.originalDate}
-              style={{borderInlineStartColor: row.color ?? undefined}}>
-              <bdi>{row.start.slice(0, 5)} – {row.end.slice(0, 5)}</bdi>
-              <h3>{[row.course ?? "بدون کلاس", row.semester, row.olympiad].filter(Boolean).join(" · ")}</h3>
-              <p>{row.teacher} {row.topic && " · " + row.topic}</p>
-              {row.cancelled && <p><strong>لغو شده</strong></p>}
-              {row.moved && <p>جابه‌جا شده از {longDate.format(civil(row.originalDate))}</p>}
-              <div className="staff-actions">{config.permissions.change && <button className="secondary" onClick={() => open(row)}>{row.cancelled ? operationLabels.restore : "ویرایش همین جلسه"}</button>}
-                {(config.permissions.change || config.permissions.delete) && <button className="secondary"
-                  onClick={() => {setMessage(""); setSeriesItem(row);}}>مدیریت برنامهٔ کلاس</button>}
-              </div>
-            </article>)}
-          </section>;
-        }))}
+        : !data ? <p role="status">در حال دریافت برنامه…</p> : <Timetable days={period.days} today={period.today} events={data.events} actions={row =>
+          <div className="staff-actions">{config.permissions.change && <button className="secondary" onClick={() => open(row)}>
+            {row.cancelled ? operationLabels.restore : "ویرایش همین جلسه"}</button>}
+            {(config.permissions.change || config.permissions.delete) && <button className="secondary" onClick={() => {
+              setMessage(""); setSeriesItem(row);
+            }}>مدیریت برنامهٔ کلاس</button>}</div>} />)}
       <a href={config.classic}>تقویم در مدیریت جنگو</a>
     </>}
   </div>;

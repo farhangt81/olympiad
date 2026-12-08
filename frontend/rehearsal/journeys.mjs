@@ -93,6 +93,15 @@ export async function checkStage({ tabs, width, failures }, password, disabled, 
         await page.locator(react(flag) ? "summary" : ".course-header").filter({ hasText: "Rehearsal course" }).click();
       }
       await page.getByText(record, { exact: false }).first().waitFor();
+      if (react(flag) && (flag === "STUDENT_CALENDAR" || flag === "STAFF_CALENDAR")) {
+        const lesson = page.getByRole("button", { name: /Rehearsal class/ }).first();
+        await lesson.click();
+        const details = page.getByRole("dialog");
+        await details.getByText("Rehearsal instructor", { exact: false }).waitFor();
+        await page.keyboard.press("Escape");
+        await details.waitFor({ state: "detached" });
+        assert.ok(await lesson.evaluate(button => button === document.activeElement), "class lost keyboard focus");
+      }
       if (flag === "STAFF_PROFILES") {
         if (react(flag)) await page.getByRole("button", { name: "ورود از اکسل" }).click();
         else await page.locator('a[href$="/upload-excel/"]').click();
