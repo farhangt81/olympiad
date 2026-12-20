@@ -7,6 +7,7 @@ export type CalendarWindow = {
   days: string[]; previous: string; next: string; current: string;
 };
 const labels: Record<Mode, string> = { day: "روز", week: "هفته", month: "ماه" };
+const currentLabels: Record<Mode, string> = { day: "امروز", week: "این هفته", month: "این ماه" };
 const number = new Intl.NumberFormat("fa-IR", { useGrouping: false });
 const weekdays = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
 const formatter = (options: Intl.DateTimeFormatOptions) =>
@@ -37,7 +38,7 @@ export function CalendarToolbar({ period, filters = {} }: { period: CalendarWind
     <div className="period-heading">
       <h2>{title}</h2>
       <PeriodNav previous={filtered(period.previous)} next={filtered(period.next)}
-        current={filtered(period.current)} unit={labels[period.mode]} />
+        current={filtered(period.current)} currentLabel={currentLabels[period.mode]} unit={labels[period.mode]} />
     </div>
     <nav className="view-tabs" aria-label="نمای تقویم">{(Object.keys(labels) as Mode[]).map(mode =>
       <a key={mode} href={calendarLink(mode, period.anchor, filters)}

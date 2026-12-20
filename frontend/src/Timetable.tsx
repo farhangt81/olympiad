@@ -53,9 +53,11 @@ export function CalendarHeader({ title }: { title: string }) {
   </header>;
 }
 
-export function PeriodNav({ previous, next, current, unit }: { previous: string; next: string; current: string; unit: string }) {
+export function PeriodNav({ previous, next, current, currentLabel, unit }: {
+  previous: string; next: string; current: string; currentLabel: string; unit: string;
+}) {
   return <nav className="period-nav" aria-label="انتخاب بازه">
-    <a className="today-link" href={current}>امروز</a>
+    <a className="today-link" href={current}>{currentLabel}</a>
     <a href={previous} aria-label={unit + " قبل"}><span className="previous-arrow" aria-hidden="true" /></a><a href={next} aria-label={unit + " بعد"}><span className="next-arrow" aria-hidden="true" /></a>
   </nav>;
 }
