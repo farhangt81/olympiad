@@ -21,8 +21,10 @@ from notices.feeds_api import NoticeFeedAPI
 from notices.calendar_api import StudentCalendarAPI
 from accounts import session_api
 from accounts.views import landing
+from .health import readiness
 
 urlpatterns = [
+    path('health/', readiness, name='readiness'),
     path('', include('academics.staff_urls')),
     path('', include('accounts.staff_urls')),
     path('', include('notices.staff_urls')),

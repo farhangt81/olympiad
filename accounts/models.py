@@ -13,9 +13,10 @@ class Profile(models.Model):
     first_name = models.CharField(verbose_name="نام", null=True, blank=True)
     last_name = models.CharField(verbose_name="نام خانوادگی", null=True, blank=True)
     gender = models.CharField(max_length=5, verbose_name="جنسیت", null=True, blank=True)
-    national_code = models.CharField(max_length=10, verbose_name='کد ملی')
-    mobile_number = models.CharField(max_length=11, verbose_name="شماره موبایل", null=True, blank=True)
-    parent_mobile_number = models.CharField(max_length=11, verbose_name="شماره موبایل اولیا", null=True, blank=True)
+    # Keep extra space for identifiers and phone numbers already stored in SQLite.
+    national_code = models.CharField(max_length=11, verbose_name='کد ملی')
+    mobile_number = models.CharField(max_length=12, verbose_name="شماره موبایل", null=True, blank=True)
+    parent_mobile_number = models.CharField(max_length=12, verbose_name="شماره موبایل اولیا", null=True, blank=True)
     grade = models.CharField(verbose_name="پایه", null=True, blank=True)
     education = models.CharField(verbose_name="رشته تحصیلی" , null=True, blank=True)
     province = models.CharField(verbose_name="استان", null=True, blank=True)

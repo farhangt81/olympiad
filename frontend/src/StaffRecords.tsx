@@ -69,7 +69,7 @@ function RecordForm({config, choices, row, close}: {
           defaultValue={row?.[key] ?? ""} required={key === identity || key === "name"}
           type={key === "gmail" ? "email" : key === "year" ? "number" : "text"}
           inputMode={["national_code", "mobile_number", "parent_mobile_number"].includes(key) ? "numeric" : undefined}
-          maxLength={key === "national_code" ? 10 : key.endsWith("mobile_number") ? 11 : key === "gender" ? 5 : undefined}
+          maxLength={key === identity ? (config.teacher ? 11 : 10) : key.endsWith("mobile_number") ? 12 : key === "gender" ? 5 : undefined}
           aria-invalid={Boolean(errors[key])} />}
         {errors[key] && <span className="error" role="alert">{errors[key].toString()}</span>}
       </div>)}</div>

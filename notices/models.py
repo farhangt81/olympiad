@@ -21,7 +21,7 @@ class Notice(UserTrackedModel):
     course = models.ForeignKey(Course, on_delete=models.PROTECT, null=True, blank=True, verbose_name="کلاس")
     olympiad = models.ForeignKey(Olympiad, on_delete=models.PROTECT, null=True, blank=True, verbose_name="المپیاد")
 
-    user_national_code = models.CharField(max_length=10, verbose_name="کد ملی دانش پژوه", blank=True, null=True)
+    user_national_code = models.CharField(max_length=11, verbose_name="کد ملی دانش پژوه", blank=True, null=True)
 
     class Meta:
         verbose_name = "اطلاعیه"

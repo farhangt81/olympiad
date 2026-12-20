@@ -1,5 +1,8 @@
 **
 !requirements.txt
+!deploy/
+!deploy/requirements.txt
+!deploy/Caddyfile
 !manage.py
 !academics/
 !academics/**
@@ -28,6 +31,14 @@ olympiad/settings_debug1.py
 !preview/**
 **/__pycache__/
 accounts/management/commands/load_data.py*
-**/*.sqlite3*
+**/*.sqlite*
+**/*.db
+**/*.sql*
+**/*.dump
+**/*.bak
+**/*.xlsx
+**/*.csv
+**/*.pem
+**/*.key
 **/*.env
 **/.env*
