@@ -6,12 +6,17 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .materials import material_groups
+from .materials import material_groups, missing_local_file
+
+
+def material_url(field):
+    return field.url if field and not missing_local_file(field) else None
 
 
 def attachment(field, unavailable):
     if field:
-        return {"status": "available", "url": field.url}
+        url = material_url(field)
+        return {"status": "available" if url else "missing", "url": url}
     return {"status": "unavailable" if unavailable else "pending", "url": None}
 
 
@@ -40,6 +45,6 @@ class MaterialsAPI(APIView):
                 "olympiad": {"id": olympiad.pk, "name": olympiad.name} if olympiad else None,
                 "sessions": [session_details(s) for s in group["sessions"]],
                 "files": [{"id": f.pk, "number": f.number_of_file, "title": f.title,
-                           "url": f.file.url if f.file else None} for f in group["important_files"]],
+                           "url": material_url(f.file)} for f in group["important_files"]],
             })
         return Response({"groups": result})

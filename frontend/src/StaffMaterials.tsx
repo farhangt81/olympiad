@@ -12,6 +12,7 @@ type Row = {
   section?: string; topic?: string; date_jalali?: string; video_status?: string;
   file?: string; lecture_note?: string | null; practice?: string | null;
   lecture_note_not_exist?: boolean; practice_not_exist?: boolean;
+  missing_files?: string[];
 };
 type AttachmentKey = "lecture_note" | "practice";
 const labels: Record<string, string> = {
@@ -36,10 +37,15 @@ function attachmentStatus(row: Row | null, key: AttachmentKey) {
   const flag = key === "lecture_note" ? "lecture_note_not_exist" : "practice_not_exist";
   return row?.[flag] ? "unavailable" : "pending";
 }
+function MaterialLink({row, name, label}: {row: Row; name: AttachmentKey | "file"; label: string}) {
+  if (row.missing_files?.includes(name)) return <span>{labels[name] ?? "فایل"} در دسترس نیست</span>;
+  return <a target="_blank" rel="noopener noreferrer" href={row[name] ?? undefined} aria-label={label + "، " + row.title}>{label}</a>;
+}
+
 function AttachmentInput({name, row}: { name: AttachmentKey; row: Row | null }) {
   const [status, setStatus] = useState(attachmentStatus(row, name));
   return <fieldset><legend>{labels[name]}</legend>
-    {row?.[name] && <a target="_blank" rel="noopener noreferrer" href={row[name]}>دریافت فایل فعلی</a>}
+    {row?.[name] && <MaterialLink row={row} name={name} label="دریافت فایل فعلی" />}
     <label htmlFor={name + "-status"}>وضعیت {labels[name]}</label>
     <select id={name + "-status"} name={name + "_status"} value={status} onChange={e => setStatus(e.target.value)}>
       {row?.[name] && <option value="keep">حفظ فایل فعلی</option>}
@@ -99,7 +105,7 @@ function MaterialEditor({config, row, choices, close}: {
         <Select name="video_status" initial={row?.video_status ?? "editing"}>{videoOptions}</Select>
         {attachments.map(key => <AttachmentInput key={key} name={key} row={row} />)}
       </> : <>
-        {row?.file && <a href={row.file} target="_blank" rel="noopener noreferrer">دریافت فایل فعلی</a>}
+        {row?.file && <MaterialLink row={row} name="file" label="دریافت فایل فعلی" />}
         <label>{row?.file ? "فایل جایگزین (اختیاری)" : "فایل"}<input name="file" type="file" required={!row?.file} /></label>
       </>}
     </fieldset>
@@ -162,16 +168,23 @@ export default function StaffMaterials({config}: {config: Config}) {
           {!data.count && <p>موردی پیدا نشد.</p>}
           <ul className="staff-rows">{data.results.map(row => {
             const course = choices?.courses.find(item => item.id === row.course);
-            return <li key={row.id}><div>
-              <strong>{row.number_of_session ?? row.number_of_file} · {row.title}</strong>
-              <span>{course ? choiceName(course) : "#" + row.course} · {row.olympiad ? choices?.olympiads.find(o => o.id === row.olympiad)?.name ?? "#" + row.olympiad : "عمومی"}</span>
+            return <li key={row.id}><div className="staff-material">
+              <div>
+                <strong>{row.number_of_session ?? row.number_of_file} · {row.title}</strong>
+                <span>{course ? choiceName(course) : "#" + row.course} · {row.olympiad ? choices?.olympiads.find(o => o.id === row.olympiad)?.name ?? "#" + row.olympiad : "عمومی"}</span>
+              </div>
               {config.sessions && <>
-                <span>{row.date_jalali} · {row.teacher_name}</span><span>{row.section} · {row.topic}</span>
-                <span>{row.video_status === "editing" ? "ویدیو در حال تدوین" : "ویدیو بارگذاری شده"}</span>
-                {attachments.map(key => <span key={key}>{row[key] ? <a href={row[key]} target="_blank" rel="noopener noreferrer">دریافت {labels[key]}</a>
-                  : labels[key] + (attachmentStatus(row,key) === "unavailable" ? " ندارد" : " در انتظار بارگذاری")}</span>)}
+                <div>
+                  <span>{row.date_jalali} · {row.teacher_name}</span>
+                  <span>{[row.section, row.topic].filter(Boolean).join(" · ")}</span>
+                </div>
+                <div>
+                  <span>{row.video_status === "editing" ? "ویدیو در حال تدوین" : "ویدیو بارگذاری شده"}</span>
+                  {attachments.map(key => <span key={key}>{row[key] ? <MaterialLink row={row} name={key} label={"دریافت " + labels[key]} />
+                    : labels[key] + (attachmentStatus(row,key) === "unavailable" ? " ندارد" : " در انتظار بارگذاری")}</span>)}
+                </div>
               </>}
-              {row.file && <a href={row.file} target="_blank" rel="noopener noreferrer">دریافت فایل</a>}
+              {row.file && <MaterialLink row={row} name="file" label="دریافت فایل" />}
             </div><div className="staff-actions">
               {rights.change && <button className="secondary" disabled={!choices} onClick={() => {setMessage(""); setEditor(row);}}>ویرایش</button>}
               {rights.delete && <button className="secondary" disabled={deleting} onClick={() => remove(row)}>حذف</button>}

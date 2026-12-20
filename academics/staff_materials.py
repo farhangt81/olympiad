@@ -9,6 +9,7 @@ from rest_framework.exceptions import APIException
 from rest_framework.parsers import JSONParser, MultiPartParser
 
 from olympiad.staff import StaffSerializer, StaffViewSet
+from .materials import missing_local_file
 from .models import Course, ImportantFile, Session
 from .staff_choices import CourseChoicesMixin, TeacherChoicesMixin, filter_id
 from .storage import STORAGE_ERRORS, discard_new_file
@@ -16,6 +17,15 @@ from .validation import JalaliDateField, format_jalali_date
 
 
 class MaterialSerializer(StaffSerializer):
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # Keep the saved path so editing unrelated fields preserves the attachment.
+        missing = [key for key, field in self.fields.items()
+                   if isinstance(field, serializers.FileField) and missing_local_file(getattr(instance, key))]
+        if missing:
+            data["missing_files"] = missing
+        return data
+
     def matching_records(self, attrs):
         keys = ("course", "olympiad", self.order_field)
         scope = {k: attrs.get(k, getattr(self.instance, k, None)) for k in keys}

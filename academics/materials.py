@@ -1,7 +1,14 @@
+from django.conf import settings
 from django.db.models import Exists, OuterRef, Q
 
 from accounts.models import Profile
 from .models import ImportantFile, Session
+
+
+def missing_local_file(field):
+    # A database-only restore can include paths absent from the preview volume.
+    return bool(field and getattr(settings, "CHECK_LOCAL_MATERIAL_FILES", False)
+                and not field.storage.exists(field.name))
 
 
 def material_groups(user):

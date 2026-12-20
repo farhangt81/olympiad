@@ -38,7 +38,10 @@
 .view-tabs a { padding-inline: 1rem; }
 .view-tabs a[aria-current] { background: white; color: var(--accent); box-shadow: 0 1px 4px #153d3926; font-weight: bold; }
 .time-scroll, .month-grid { background: #fff; border: 1px solid var(--rule); border-radius: .85rem; }
-.time-scroll { max-height: 76vh; overflow: auto; overscroll-behavior-inline: contain; }
+.time-scroll {
+  max-height: 76vh; overflow: auto; overscroll-behavior-inline: contain;
+  scroll-padding-block-start: 4.9rem; scroll-padding-inline-start: 4rem;
+}
 .time-board {
   --hour-height: 4.25rem;
   display: grid;
