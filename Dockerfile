@@ -29,6 +29,7 @@ RUN export DJANGO_SECRET_KEY=build-static-assets DJANGO_REACT_PORTAL=True && \
 
 FROM caddy:2-alpine AS proxy
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY deploy/redirects/ /etc/caddy/redirects/
 COPY --from=assets /app/collected-static /srv/static/
 
 FROM application AS web

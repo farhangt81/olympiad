@@ -58,4 +58,8 @@ class ParspackDownloadStorage(FileSystemStorage):
                 ftp.remove(path)
 
     def url(self, name):
-        return f"{settings.PARSPACK_PUBLIC_URL}/talayiha.school/{filepath_to_uri(name)}"
+        origin = settings.PARSPACK_PUBLIC_URL.rstrip("/")
+        public_path = settings.PARSPACK_PUBLIC_PATH.strip("/")
+        if public_path:
+            origin += "/" + public_path
+        return f"{origin}/{filepath_to_uri(name)}"

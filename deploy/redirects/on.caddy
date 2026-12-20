@@ -1,0 +1,3 @@
+http://www.{$SITE_HOST}, https://www.{$SITE_HOST} {
+	redir https://{$SITE_HOST}{uri} permanent
+}

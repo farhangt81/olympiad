@@ -1,0 +1,6 @@
+name: olympiad-staging
+
+services:
+  proxy:
+    environment:
+      WWW_REDIRECT: ${WWW_REDIRECT:-off}

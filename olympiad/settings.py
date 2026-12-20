@@ -171,6 +171,7 @@ PARSPACK_FTP_DIR = config("PARSPACK_FTP_DIR", default="/public_html/talayiha.sch
 # ۲. دامنه عمومی دانلود
 # این آدرسی است که کاربر در مرورگر تایپ می‌کند و فایل را دریافت می‌کند
 PARSPACK_PUBLIC_URL = config("PARSPACK_PUBLIC_URL", default="https://dl.talayiha.ir")
+PARSPACK_PUBLIC_PATH = config("PARSPACK_PUBLIC_PATH", default="talayiha.school")
 
 # ۳. ثبت استوریج در تنظیمات (اختیاری اما بهتر است برای شفافیت)
 MEDIA_STORAGE = 'academics.storage.ParspackDownloadStorage'

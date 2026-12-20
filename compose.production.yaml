@@ -79,6 +79,7 @@ services:
     restart: unless-stopped
     environment:
       SITE_HOST: ${SITE_HOST:?Set the public hostname}
+      WWW_REDIRECT: ${WWW_REDIRECT:-on}
     depends_on:
       web:
         condition: service_healthy

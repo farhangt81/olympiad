@@ -15,15 +15,28 @@ Use a Docker host with Compose that supports raw environment files and `up --wai
    cp -n deploy/django.env.example .local/production/django.env
    ```
 
-2. Set `RELEASE` to the release identifier, such as the output of `git rev-parse --short=12 HEAD`. Set `SITE_HOST` to one DNS hostname without a scheme, port or path. Configure DNS and inbound TCP 80 and 443 for Caddy. It obtains and persists the certificate and redirects HTTP to HTTPS. For a local-only rehearsal use `SITE_HOST=localhost`, `HTTP_BIND=127.0.0.1:18017` and `HTTPS_BIND=127.0.0.1:18443`. Open HTTPS directly on the mapped port and trust the local Caddy root only for the test client.
+2. Set `RELEASE` to the release identifier, such as the output of `git rev-parse --short=12 HEAD`. Set `SITE_HOST` to one DNS hostname without a scheme, port or path. Configure DNS and inbound TCP 80 and 443 for Caddy. It obtains and persists the certificate and redirects HTTP to HTTPS. For a local-only rehearsal use `SITE_HOST=localhost`, `WWW_REDIRECT=off`, `HTTP_BIND=127.0.0.1:18017` and `HTTPS_BIND=127.0.0.1:18443`. Open HTTPS directly on the mapped port and trust the local Caddy root only for the test client.
 3. Generate independent random values for `POSTGRES_ADMIN_PASSWORD`, `APP_DB_PASSWORD` and `DJANGO_SECRET_KEY`, for example with three separate runs of `openssl rand -hex 48`. Keep the signing key stable across normal upgrades. Set the Parspack credentials in the raw Django environment file for upload tests using separate staging storage. Verify the public download URL and upload directory. A database backup contains file references only.
 4. Keep `DJANGO_REACT_PORTAL=False` for the first database rehearsal. Set it to `True` to exercise React and add the [individual workflow switches](../README.md#release-assets-and-workflow-rollback) as needed.
+5. In production, set `SITE_HOST=talayiha.school` and `WWW_REDIRECT=on`. Point both DNS names at the public proxy so Caddy can serve a valid certificate for each. The `www` host issues a permanent redirect to the canonical host with the path and query preserved. Django accepts the canonical hostname only. Leave `WWW_REDIRECT=off` on staging unless the staging alias is also configured in DNS.
 
-Use a distinct project name and private files per environment. Keep the project name stable across upgrades so Compose reuses the PostgreSQL data and certificate volumes. The examples below target staging.
+## Start staging
+
+Use the staging Compose override and separate private configuration files. Keep this project name stable across upgrades so Compose reuses the staging database and certificate volumes. Restrict staging access at the network or proxy layer before importing any school data. Use a separate empty staging project for the synthetic browser rehearsal.
+
+```sh
+umask 077
+mkdir -p .local/staging
+cp -n deploy/staging-stack.env.example .local/staging/stack.env
+cp -n deploy/staging-django.env.example .local/staging/django.env
+```
+
+Set the staging hostname, release tag and independent secrets before starting the services. The staging override names the project `olympiad-staging`, which gives its database and certificates separate volumes from production. Use a distinct `-p` name and private environment files for any additional staging instance.
 
 ```sh
 olympiad_staging() {
-  docker compose -p olympiad-staging --env-file .local/production/stack.env -f compose.production.yaml "$@"
+  docker compose --env-file .local/staging/stack.env \
+    -f compose.production.yaml -f compose.staging.yaml "$@"
 }
 olympiad_staging config --quiet
 olympiad_staging build web proxy
@@ -37,11 +50,11 @@ PostgreSQL initializes the non-superuser `olympiad_app` role once on an empty vo
 The one-shot `migrate` service runs deploy checks and migrations before Gunicorn starts. An exit code of zero is expected. On failure inspect `olympiad_staging logs migrate web proxy`. A successful `/health/` requires a query against the migration table. Check the public HTTPS path separately, including `/account/login/`, `/static/style.css`, a bookmarked calendar and its linked assets. For local HTTPS, export the temporary public CA certificate and verify the endpoint.
 
 ```sh
-olympiad_staging exec -T proxy cat /data/caddy/pki/authorities/local/root.crt > .local/production/local-ca.crt
-curl --fail --cacert .local/production/local-ca.crt https://localhost:18443/health/
+olympiad_staging exec -T proxy cat /data/caddy/pki/authorities/local/root.crt > .local/staging/local-ca.crt
+curl --fail --cacert .local/staging/local-ca.crt https://localhost:18443/health/
 ```
 
-For switch-only changes, edit the Django environment file and run `olympiad_staging up -d --no-deps --force-recreate --wait web`. Follow the [hosted browser rehearsal](../README.md#rehearse-all-workflow-switches) on an empty staging dataset. Never run its seed script against imported school data.
+For switch-only changes, edit the Django environment file and run `olympiad_staging up -d --no-deps --force-recreate --wait web`. Follow the [hosted browser rehearsal](../README.md#rehearse-all-workflow-switches) on an empty staging dataset. Set `REHEARSAL_PASSWORD` in the private staging Django environment before starting the container, then seed with `olympiad_staging exec -T web python manage.py shell < frontend/rehearsal/seed.py`. Use the same rehearsal password in the browser runner. Never run its seed script against imported school data.
 
 ## Run the PostgreSQL tests
 
@@ -53,21 +66,28 @@ olympiad_staging run --rm --no-deps -T -e DJANGO_SETTINGS_MODULE=olympiad.postgr
   -e DJANGO_REACT_PORTAL=True web python manage.py test --keepdb --noinput
 ```
 
+## Verify Parspack uploads
+
+Set the staging FTP credentials and `PARSPACK_FTP_DIR` to an isolated writable directory. Set `PARSPACK_PUBLIC_URL` to its HTTPS download origin and `PARSPACK_PUBLIC_PATH` to the URL path that maps to the FTP directory. An empty public path uses the root of that origin. The production URL path defaults to `talayiha.school`.
+
+```sh
+olympiad_staging exec -T web python manage.py check_parspack_upload
+```
+
+The check uploads a uniquely named text file under `files/`, compares the bytes served over HTTPS and removes the FTP probe. It does not create database rows. If cleanup fails, the command prints the probe's relative path. After the probe succeeds, use a staff staging login to upload an important file and session attachment, then download both with an eligible student login. Verify that an unenrolled account has no file link in the materials page.
+
 ## Back up and verify a restore
 
-Use a unique filename in protected storage. Check that the dump succeeds before attempting a restore. Keep encrypted off-host copies of the dump, the necessary configuration and the separately backed-up media. Test restoration regularly on a separate, isolated PostgreSQL installation with the same roles. For a quick synthetic staging rehearsal, restore to a fresh database in the staging cluster.
+Pause staging writes while making and comparing the dump. The check creates a fresh scratch database in the staging PostgreSQL cluster, restores transactionally, compares table contents and sequences, then verifies that Django can connect as the application role and sees the expected migrations. It removes the scratch database and retains the archive. Keep the archive in private storage and use a unique filename.
 
 ```sh
 umask 077
-archive=".local/production/olympiad-$(date -u +%Y%m%dT%H%M%SZ).dump"
-olympiad_staging exec -T db pg_dump -U postgres -d olympiad -Fc > "$archive" &&
-  olympiad_staging exec -T db createdb -U postgres restore_check &&
-  olympiad_staging exec -T db pg_restore -U postgres -d restore_check --exit-on-error --single-transaction < "$archive"
-olympiad_staging exec -T db psql -U postgres -d restore_check -v ON_ERROR_STOP=1 \
-  -c 'SET ROLE olympiad_app; SELECT count(*) FROM auth_user; SELECT count(*) FROM django_session;'
+archive=".local/staging/olympiad-$(date -u +%Y%m%dT%H%M%SZ).dump"
+bash deploy/check-postgres-restore.sh "$archive" --env-file .local/staging/stack.env \
+  -f compose.production.yaml -f compose.staging.yaml
 ```
 
-Compare the restored data with the source snapshot, including permissions, enrollment, schedules, file paths and next IDs. Verify logins, downloads and an authorized staff edit against the restored instance. Avoid `down -v` on any persistent project.
+Keep encrypted off-host copies of production backups, role configuration and separately backed-up media. Before cutover, also restore from off-host storage on an isolated PostgreSQL installation with the application role available. Verify logins, downloads and an authorized staff edit on that restored instance. Avoid `down -v` on any persistent project.
 
 ## Rehearse the SQLite transfer
 
