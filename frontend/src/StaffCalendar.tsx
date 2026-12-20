@@ -4,21 +4,20 @@ import SeriesEditor from "./SeriesEditor";
 import { ClassInputs, RecurrenceInputs, type Choices } from "./ScheduleFields";
 import { readError, useStaffData } from "./staffApi";
 import "./staff.css";
-import { CalendarHeader, PeriodNav, Timetable } from "./Timetable";
+import { CalendarHeader, persian, type Lesson } from "./Timetable";
+import { CalendarGrid, CalendarToolbar, calendarLink, type CalendarFilters, type CalendarWindow } from "./CalendarViews";
 import "./calendar.css";
 
 type Permissions = { view: boolean; change: boolean; add: boolean; delete: boolean };
 export type Config = {
-  window: { start: string; end: string; today: string; days: string[]; previous: string; next: string; current: string };
+  window: CalendarWindow;
+  filters: CalendarFilters;
   permissions: Permissions; colorPermissions: Permissions; colorsUrl: string; url: string; csrf: string; classic: string;
 };
-export type Item = {
-  date: string; originalDate: string; seriesId: number; version: string; moved: boolean; cancelled: boolean; course: string | null;
-  semester: number | null; olympiad: string | null; olympiadId: number | null; teacherId: number;
-  teacher: string; topic: string; start: string; end: string; periods: number; link: string | null; color: string | null;
+export type Item = Lesson & {
+  version: string; cancelled: boolean; olympiadId: number | null; teacherId: number;
 };
 const longDate = new Intl.DateTimeFormat("fa-IR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const weekDate = new Intl.DateTimeFormat("fa-IR", { day: "numeric", month: "long", timeZone: "UTC" });
 const inputDate = new Intl.DateTimeFormat("fa-IR-u-nu-latn", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "UTC" });
 const civil = (iso: string) => new Date(iso + "T12:00:00Z");
 type Operation = "edit" | "cancel" | "move" | "restore";
@@ -32,10 +31,43 @@ const fieldLabels: Record<string, string> = { new_date_jalali: "تاریخ جد�
   course: "کلاس", olympiad: "المپیاد", teacher: "استاد", topic: "مبحث", starts_at: "زمان شروع",
   ends_at: "زمان پایان", number_of_period: "تعداد زنگ", course_link: "لینک کلاس" };
 
+function ScheduleFilters({config}: {config: Config}) {
+  const {window: period, filters} = config;
+  const [attempt, setAttempt] = useState(0);
+  const {data, error} = useStaffData<Choices>(config.url + "choices/", attempt);
+  function change(key: keyof CalendarFilters, value: string) {
+    const next = {...filters};
+    if (value) next[key] = value;
+    else delete next[key];
+    window.location.assign(calendarLink(period.mode, period.anchor, next));
+  }
+  return <div className="schedule-filters" role="group" aria-label="فیلتر برنامه">
+    <label>کلاس
+      <select name="course" value={filters.course ?? ""} disabled={!data} onChange={e => change("course", e.target.value)}>
+        <option value="">همهٔ کلاس‌ها</option>
+        {filters.course && !data?.courses.some(c => String(c.id) === filters.course) &&
+          <option value={filters.course}>کلاس {persian(filters.course)}</option>}
+        {data?.courses.map(c => <option key={c.id} value={c.id}>{c.name} · {persian(c.semester)}</option>)}
+      </select>
+    </label>
+    <label>المپیاد
+      <select name="olympiad" value={filters.olympiad ?? ""} disabled={!data} onChange={e => change("olympiad", e.target.value)}>
+        <option value="">همهٔ المپیادها</option>
+        {filters.olympiad && !data?.olympiads.some(o => String(o.id) === filters.olympiad) &&
+          <option value={filters.olympiad}>المپیاد {persian(filters.olympiad)}</option>}
+        {data?.olympiads.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+      </select>
+    </label>
+    {(filters.course || filters.olympiad) &&
+      <a href={calendarLink(period.mode, period.anchor)}>حذف فیلترها</a>}
+    {error && <p role="alert">{error} <button onClick={() => setAttempt(n => n + 1)}>تلاش مجدد</button></p>}
+  </div>;
+}
+
 function Editor({ config, item, close }: {
   config: Config; item: Item | null; close: (message: string, date?: string) => void;
 }) {
-  const [subject, setSubject] = useState(String(item?.olympiadId ?? ""));
+  const [subject, setSubject] = useState(String(item ? item.olympiadId ?? "" : config.filters.olympiad ?? ""));
   const [operation, setOperation] = useState<Operation>(item?.cancelled ? "restore" : "edit");
   const [weekly, setWeekly] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -43,7 +75,7 @@ function Editor({ config, item, close }: {
   const [conflict, setConflict] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const {data: choices, error: choiceError} = useStaffData<Choices>(item ? null : config.url + "choices/", attempt);
-  const initialDate = config.window.days.includes(config.window.today) ? config.window.today : config.window.start;
+  const initialDate = config.window.anchor;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving || conflict) return;
@@ -86,7 +118,8 @@ function Editor({ config, item, close }: {
       {operation === "move" && <label>تاریخ جدید (شمسی)<input name="new_date_jalali" dir="ltr" placeholder="۱۴۰۵/۰۹/۲۸" required /></label>}
       {operation === "restore" && item && <p>جلسه با مشخصات اصلی کلاس در {longDate.format(civil(item.originalDate))} برگزار خواهد شد.</p>}
       {operation === "cancel" && <p>این جلسه از تقویم دانش‌پژوهان حذف می‌شود.</p>}
-      {!item && <RecurrenceInputs choices={choices} subject={subject} setSubject={setSubject}
+      {!item && choices && <RecurrenceInputs choices={choices}
+        course={config.filters.course ? Number(config.filters.course) : undefined} subject={subject} setSubject={setSubject}
         weekly={weekly} setWeekly={setWeekly} initialDate={inputDate.format(civil(initialDate))} />}
       {choiceError && <p role="alert">{choiceError} <button type="button" onClick={() => setAttempt(n => n + 1)}>تلاش مجدد</button></p>}
       {operation === "edit" && <ClassInputs url={config.url} subject={subject} initial={item && {
@@ -112,7 +145,7 @@ export default function StaffCalendar({config}: {config: Config}) {
   const [message, setMessage] = useState("");
   const [savedDate, setSavedDate] = useState("");
   const {data, error} = useStaffData<{events: Item[]}>(config.permissions.view && !colorsOpen
-    ? config.url + "?" + new URLSearchParams({from: period.start, to: period.end, include_cancelled: "1"}) : null, revision);
+    ? config.url + "?" + new URLSearchParams({from: period.start, to: period.end, include_cancelled: "1", ...config.filters}) : null, revision);
   function open(item: Item | null) { setMessage(""); setSavedDate(""); setEditor(item); }
   function close(text: string, date = "") {
     setEditor(undefined); setSeriesItem(null); setRevision(n => n + 1); setMessage(text); setSavedDate(date);
@@ -121,17 +154,17 @@ export default function StaffCalendar({config}: {config: Config}) {
     <CalendarHeader title="تقویم کلاس‌ها" />
     {colorsOpen ? <CourseColors config={config} close={() => {setColorsOpen(false); setRevision(n => n + 1);}} /> : seriesItem ? <SeriesEditor config={config} item={seriesItem} close={close} /> : editor !== undefined ? <Editor config={config} item={editor} close={close} /> : <>
       {message && <p role="status">{message} {savedDate && config.permissions.view && !period.days.includes(savedDate) &&
-        <a href={"?date=" + savedDate}>نمایش هفتهٔ کلاس</a>}</p>}
-      <div className="planner-tools">
-        {config.permissions.view && <div className="period-heading"><h2>{weekDate.format(civil(period.start))} تا {weekDate.format(civil(period.days.at(-1)!))}</h2>
-          <PeriodNav {...period} unit="هفته" /></div>}
+        <a href={calendarLink(period.mode, savedDate, config.filters)}>نمایش تاریخ کلاس</a>}</p>}
+      {config.permissions.view && <CalendarToolbar period={period} filters={config.filters} />}
+      <div className="schedule-controls">
+        {config.permissions.view && <ScheduleFilters config={config} />}
         <div className="staff-actions">
         {(config.colorPermissions.view || config.colorPermissions.add) && <button className="secondary" onClick={() => {setColorsOpen(true); setMessage("");}}>رنگ کلاس‌ها</button>}
         {config.permissions.add && <button onClick={() => open(null)}>افزودن برنامهٔ کلاس</button>}
         </div>
       </div>
       {config.permissions.view && (error ? <p role="alert">{error} <button onClick={() => setRevision(n => n + 1)}>تلاش مجدد</button></p>
-        : !data ? <p role="status">در حال دریافت برنامه…</p> : <Timetable days={period.days} today={period.today} events={data.events} actions={row =>
+        : !data ? <p role="status">در حال دریافت برنامه…</p> : <CalendarGrid period={period} filters={config.filters} events={data.events} actions={row =>
           <div className="staff-actions">{config.permissions.change && <button className="secondary" onClick={() => open(row)}>
             {row.cancelled ? operationLabels.restore : "ویرایش همین جلسه"}</button>}
             {(config.permissions.change || config.permissions.delete) && <button className="secondary" onClick={() => {

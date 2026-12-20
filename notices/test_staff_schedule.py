@@ -45,6 +45,51 @@ class StaffScheduleTests(TestCase):
         url = reverse("staff-schedule-edit-occurrence", args=[row["seriesId"], row["originalDate"]])
         return self.client.put(url, self.fields | {"version": row["version"]} | fields, content_type="application/json")
 
+    @override_settings(REACT_PORTAL_ENABLED=True, REACT_STAFF_CALENDAR_ENABLED=True)
+    def test_staff_views_preserve_filters_in_classic_links(self):
+        self.grant("view")
+        url = reverse("staff_calendar")
+        filters = {"course": str(self.course.pk), "olympiad": str(self.subject.pk)}
+        for view, length, classic_params in (
+            ("day", 1, {"view": "day", "date": "2026-03-24"}),
+            ("week", 7, {"week": "2026-03-21"}),
+            ("month", 35, {"view": "month", "jy": 1405, "jm": 1}),
+        ):
+            with self.subTest(view=view):
+                params = filters | {"view": view, "date": "2026-03-24"}
+                config = self.client.get(url, params).context["schedule"]
+                self.assertEqual(config["filters"], filters)
+                self.assertEqual(config["window"]["mode"], view)
+                self.assertEqual(len(config["window"]["days"]), length)
+                classic = reverse("admin:course_notice_calendar", query=filters | classic_params)
+                self.assertEqual(config["classic"], classic)
+                with override_settings(REACT_STAFF_CALENDAR_ENABLED=False):
+                    self.assertRedirects(self.client.get(url, params), classic, fetch_redirect_response=False)
+
+    def test_filter_by_course_and_olympiad_before_expanding_sessions(self):
+        self.grant("view")
+        other = Course.objects.create(name=self.course.name, semester=1404)
+        subject = Olympiad.objects.create(name="Physics")
+        fields = dict(teacher=self.teacher, starts_at="10:00", ends_at="11:00", start_date="2026-03-21")
+        weekly = CourseNotice.objects.create(**fields, course=self.course, olympiad=self.subject, repeat_weekly=True)
+        CourseNoticeException.objects.create(series=weekly, date="2026-03-28")
+        CourseNoticeMove.objects.create(series=weekly, original_date="2026-04-04", new_date="2026-03-25")
+        CourseNotice.objects.create(**fields, course=other, olympiad=self.subject)
+        CourseNotice.objects.create(**fields, course=self.course, olympiad=subject)
+
+        def filtered(**params):
+            return self.client.get(self.url, self.interval | params).json()["events"]
+
+        self.assertEqual(len(filtered(course=self.course.pk)), 3)
+        self.assertEqual(len(filtered(olympiad=self.subject.pk)), 3)
+        self.assertEqual(filtered(course=other.pk, olympiad=subject.pk), [])
+        rows = filtered(course=self.course.pk, olympiad=self.subject.pk, include_cancelled="1")
+        self.assertEqual([row["seriesId"] for row in rows], [weekly.pk] * 3)
+        self.assertTrue(rows[1]["moved"])
+        self.assertTrue(rows[2]["cancelled"])
+        for invalid in ({"course": "abc"}, {"olympiad": 2**63}):
+            self.assertEqual(self.client.get(self.url, self.interval | invalid).status_code, 400)
+
     def test_weekly_series_single_change_and_conflict_recovery(self):
         self.grant("add", "change")
         response = self.create(repeat_weekly=True, repeat_until_jalali="۱۴۰۵/۰۱/۱۵")

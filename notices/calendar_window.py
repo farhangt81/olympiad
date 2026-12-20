@@ -11,10 +11,10 @@ def saturday(day):
     return day - timedelta(days=(day.weekday() - 5) % 7)
 
 
-def calendar_window(params, today):
-    mode = (params.get("view") or "day").strip().lower()
+def calendar_window(params, today, *, default_mode="day"):
+    mode = (params.get("view") or default_mode).strip().lower()
     if mode not in ("day", "week", "month"):
-        mode = "day"
+        mode = default_mode
     try:
         keys = ("week", "date") if mode == "week" else ("date", "week")
         anchor = date.fromisoformat(params.get(keys[0]) or params.get(keys[1]) or today.isoformat())

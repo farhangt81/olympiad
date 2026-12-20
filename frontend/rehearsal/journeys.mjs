@@ -65,6 +65,30 @@ export async function createSessions(browser, origin, width, password) {
   return { tabs, failures, width };
 }
 
+async function checkStaffCalendarViews(page) {
+  const course = page.locator('select[name="course"]');
+  const olympiad = page.locator('select[name="olympiad"]');
+  const courseOption = course.locator("option").filter({ hasText: "Rehearsal course" }).first();
+  const [courseId] = await course.selectOption(await courseOption.getAttribute("value"));
+  await page.waitForURL(url => url.searchParams.get("course") === courseId);
+  const [subjectId] = await olympiad.selectOption({ label: "Rehearsal olympiad" });
+  await page.waitForURL(url => url.searchParams.get("olympiad") === subjectId);
+  await page.getByRole("link", { name: "ماه", exact: true }).click();
+  await page.locator(".month-cell").filter({ hasText: "Rehearsal course" }).first().click();
+  await page.getByRole("button", { name: /Rehearsal class/ }).first().waitFor();
+  assert.equal(await page.locator(".time-track").count(), 1);
+  await page.getByRole("link", { name: "روز بعد" }).click();
+  await page.locator(".time-track").waitFor();
+  assert.equal(await course.inputValue(), courseId);
+  assert.equal(await olympiad.inputValue(), subjectId);
+  await page.getByRole("link", { name: "حذف فیلترها" }).click();
+  await page.getByRole("link", { name: "هفته", exact: true }).click();
+  await page.locator(".time-track").first().waitFor();
+  assert.equal(await page.locator(".time-track").count(), 7);
+  assert.equal(await course.inputValue(), "");
+  assert.equal(await olympiad.inputValue(), "");
+}
+
 async function checkWorkspace(page, role, enabled, master) {
   const destinations = {
     dual: ["/notice/teacher_list/", "/notice/list/", "/notice/calendar/", "/academic/sessions/"],
@@ -108,6 +132,7 @@ export async function checkStage({ tabs, width, failures }, password, disabled, 
         await page.locator('input[type="file"][name="file"]').waitFor();
       }
       if (flag === "STAFF_CALENDAR") {
+        if (master && !disabled.size) await checkStaffCalendarViews(page);
         if (react(flag)) await page.getByRole("button", { name: "رنگ کلاس‌ها" }).click();
         else await open(page, "/admin/notices/coursenoticecolor/");
         await page.getByText("#123456", { exact: true }).waitFor();

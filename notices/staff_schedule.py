@@ -1,5 +1,6 @@
 from datetime import date
 
+import jdatetime
 from django.conf import settings
 from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.contrib.auth.decorators import login_required
@@ -22,7 +23,7 @@ from rest_framework.parsers import JSONParser
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 
-from academics.staff_choices import CourseChoicesMixin, TeacherChoicesMixin
+from academics.staff_choices import CourseChoicesMixin, TeacherChoicesMixin, filter_id
 from academics.validation import JalaliDateField
 from olympiad.staff import StaffPagination, StaffPermission, StaffSerializer, capabilities
 from .calendar import occurrence, occurs_on
@@ -30,6 +31,22 @@ from .calendar_api import calendar_payload, calendar_range
 from .calendar_window import calendar_window
 from .models import CourseNotice, CourseNoticeColor, CourseNoticeOverride
 from .series import apply_series_edit, series_version
+
+
+def schedule_filters(params):
+    return {key: str(filter_id(params[key], key)) for key in ("course", "olympiad") if params.get(key)}
+
+
+def classic_calendar_url(window, filters, dated):
+    query = dict(filters)
+    if window["mode"] == "month":
+        anchor = jdatetime.date.fromgregorian(date=date.fromisoformat(window["anchor"]))
+        query.update(view="month", jy=anchor.year, jm=anchor.month)
+    elif window["mode"] == "day":
+        query.update(view="day", date=window["anchor"])
+    elif dated:
+        query["week"] = window["start"]
+    return reverse("admin:course_notice_calendar", query=query)
 
 
 @never_cache
@@ -40,17 +57,21 @@ def staff_calendar(request):
     has_schedule = rights["view"] or rights["add"]
     if not (has_schedule or colors["view"] or colors["add"]):
         raise PermissionDenied
-    window = calendar_window({"view": "week", "date": request.GET.get("date")}, timezone.localdate())
+    window = calendar_window(request.GET, timezone.localdate(), default_mode="week")
+    filters = {}
     if rights["view"]:
-        query = {"week": window["start"]} if request.GET.get("date") else None
-        classic = reverse("admin:course_notice_calendar", query=query)
+        try:
+            filters = schedule_filters(request.GET)
+        except serializers.ValidationError:
+            return redirect("staff_calendar")
+        classic = classic_calendar_url(window, filters, request.GET.get("date") or request.GET.get("week"))
     elif rights["add"]:
         classic = reverse("admin:notices_coursenotice_add")
     else:
         classic = reverse("admin:notices_coursenoticecolor_changelist" if colors["view"] else "admin:notices_coursenoticecolor_add")
     if not settings.REACT_PORTAL_ENABLED or not settings.REACT_STAFF_CALENDAR_ENABLED:
         return redirect(classic)
-    config = {"window": window, "permissions": rights, "url": reverse("staff-schedule-list"),
+    config = {"window": window, "filters": filters, "permissions": rights, "url": reverse("staff-schedule-list"),
               "csrf": get_token(request), "classic": classic, "colorPermissions": colors,
               "colorsUrl": reverse("staff-calendar-color-list")}
     return render(request, "portal.html", {"schedule": config, "classic_url": classic})
@@ -180,7 +201,9 @@ class StaffSchedule(CourseChoicesMixin, TeacherChoicesMixin, viewsets.GenericVie
 
     def list(self, request):
         start, end = calendar_range(request.query_params)
-        return Response(calendar_payload(self.queryset.all(), start, end, staff=True,
+        filters = schedule_filters(request.query_params)
+        series = self.get_queryset().filter(**{key + "_id": value for key, value in filters.items()})
+        return Response(calendar_payload(series, start, end, staff=True,
                                          include_cancelled=request.query_params.get("include_cancelled") == "1"))
 
     @transaction.atomic
