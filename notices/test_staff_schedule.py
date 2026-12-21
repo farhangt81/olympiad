@@ -41,6 +41,14 @@ class StaffScheduleTests(TestCase):
     def events(self):
         return self.client.get(self.url, self.interval).json()["events"]
 
+    def test_mixed_digits_in_time_date_and_periods(self):
+        self.grant("add")
+        result = self.create(starts_at="۰٩:۳٠", ends_at="١۱:۰۰", number_of_period="٢", start_date_jalali="۱۴٠۵/٠١/۰۱")
+        self.assertEqual(result.status_code, 201, result.content)
+        lesson = CourseNotice.objects.get()
+        self.assertEqual((lesson.starts_at.isoformat(), lesson.ends_at.isoformat(), lesson.number_of_period),
+                         ("09:30:00", "11:00:00", 2))
+
     def save(self, row, **fields):
         url = reverse("staff-schedule-edit-occurrence", args=[row["seriesId"], row["originalDate"]])
         return self.client.put(url, self.fields | {"version": row["version"]} | fields, content_type="application/json")

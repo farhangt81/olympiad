@@ -1,3 +1,4 @@
+import SearchSelect from "./SearchSelect";
 import { useState, type FormEvent } from "react";
 import CourseColors from "./CourseColors";
 import SeriesEditor from "./SeriesEditor";
@@ -42,22 +43,16 @@ function ScheduleFilters({config}: {config: Config}) {
     window.location.assign(calendarLink(period.mode, period.anchor, next));
   }
   return <div className="schedule-filters" role="group" aria-label="فیلتر برنامه">
-    <label>کلاس
-      <select name="course" value={filters.course ?? ""} disabled={!data} onChange={e => change("course", e.target.value)}>
-        <option value="">همهٔ کلاس‌ها</option>
-        {filters.course && !data?.courses.some(c => String(c.id) === filters.course) &&
-          <option value={filters.course}>کلاس {persian(filters.course)}</option>}
-        {data?.courses.map(c => <option key={c.id} value={c.id}>{c.name} · {persian(c.semester)}</option>)}
-      </select>
-    </label>
-    <label>المپیاد
-      <select name="olympiad" value={filters.olympiad ?? ""} disabled={!data} onChange={e => change("olympiad", e.target.value)}>
-        <option value="">همهٔ المپیادها</option>
-        {filters.olympiad && !data?.olympiads.some(o => String(o.id) === filters.olympiad) &&
-          <option value={filters.olympiad}>المپیاد {persian(filters.olympiad)}</option>}
-        {data?.olympiads.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
-      </select>
-    </label>
+    <div><label htmlFor="filter-course">کلاس</label>
+      <SearchSelect id="filter-course" name="course" value={filters.course} disabled={!data}
+        onChange={id => change("course", id)} options={data?.courses}
+        initialLabel={filters.course && "کلاس " + persian(filters.course)} empty="همهٔ کلاس‌ها" />
+    </div>
+    <div><label htmlFor="filter-olympiad">المپیاد</label>
+      <SearchSelect id="filter-olympiad" name="olympiad" value={filters.olympiad} disabled={!data}
+        onChange={id => change("olympiad", id)} options={data?.olympiads}
+        initialLabel={filters.olympiad && "المپیاد " + persian(filters.olympiad)} empty="همهٔ المپیادها" />
+    </div>
     {(filters.course || filters.olympiad) &&
       <a href={calendarLink(period.mode, period.anchor)}>حذف فیلترها</a>}
     {error && <p role="alert">{error} <button onClick={() => setAttempt(n => n + 1)}>تلاش مجدد</button></p>}

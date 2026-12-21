@@ -30,6 +30,27 @@ class StaffRecordTests(TestCase):
     def grant(self, *permissions):
         self.staff.user_permissions.add(*Permission.objects.filter(content_type__app_label="accounts", codename__in=permissions))
 
+    def test_local_digits_in_logins_records_and_search(self):
+        self.grant("add_profile", "view_profile", "add_teacher")
+        localized = "۰۰١٢۳۴٥٦۷۸"
+        result = self.client.post(self.profiles, {
+            **self.enrollment, "national_code": localized, "year": "۱۴٠٤", "parent_mobile_number": "۰۹١٢۰۰۰۱۱۱۱",
+            "gmail": "student۲٣@example.test",
+        }, format="json")
+        self.assertEqual(result.status_code, 201, result.data)
+        student = Profile.objects.get()
+        self.assertEqual(student.gmail, "student23@example.test")
+        self.assertEqual((student.user, student.national_code, student.year, student.parent_mobile_number),
+                         (self.student, self.student.username, 1404, "09120001111"))
+        self.assertEqual(self.client.get(self.profiles, {"search": localized}).json()["count"], 1)
+        result = self.client.post(self.teachers, {**self.assignment, "mobile_number": "٠٩١٢٠٠٠١١١١"}, format="json")
+        self.assertEqual(result.status_code, 201, result.data)
+        self.assertEqual(Teacher.objects.get().user, self.instructor)
+        self.client.logout()
+        result = self.client.post(reverse("session_login"), {"username": localized, "password": "old-student-password"},
+                                  format="json")
+        self.assertTrue(result.json()["authenticated"])
+
     def test_profile_lifecycle_existing_login_duplicate_and_visibility(self):
         self.grant("add_profile", "change_profile", "delete_profile")
         response = self.client.post(self.profiles, self.enrollment, format="json")
@@ -55,6 +76,17 @@ class StaffRecordTests(TestCase):
         self.assertFalse(Profile.objects.exists())
         self.assertEqual(list(LogEntry.objects.order_by("pk").values_list("user_id", "action_flag")),
                          [(self.staff.pk, flag) for flag in (ADDITION, CHANGE, DELETION)])
+
+    def test_exact_legacy_username_wins_and_ambiguous_alternatives_are_rejected(self):
+        self.grant("add_profile")
+        localized = User.objects.create_user("۰۰۱۲۳۴۵۶۷۸")
+        conflict = self.client.post(self.profiles, {**self.enrollment, "national_code": "٠٠١٢٣٤٥٦٧٨"}, format="json")
+        self.assertEqual(conflict.status_code, 400)
+        self.assertFalse(Profile.objects.exists())
+        response = self.client.post(self.profiles, {**self.enrollment, "national_code": localized.username}, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(Profile.objects.get().user, localized)
+        self.assertEqual(response.json()["national_code"], localized.username)
 
     def test_teacher_memberships_and_protected_delete(self):
         self.grant("add_teacher", "change_teacher", "delete_teacher")

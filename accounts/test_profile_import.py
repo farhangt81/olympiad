@@ -49,6 +49,14 @@ class ProfileImportTests(TestCase):
     def post(self, rows, columns=COLUMNS):
         return self.client.post(self.url, {"file": workbook(rows, columns)}, format="multipart")
 
+    def test_local_digits_in_spreadsheet_match_existing_login(self):
+        row = ["۰۰١٢۳۴٥٦۷۸", self.course.name, "١۴٠۴", self.subject.name, "علی", "۰۹١٢۱۲۳٤۵٦۷"]
+        response = self.post([row])
+        self.assertEqual(response.status_code, 200, response.data)
+        profile = Profile.objects.get()
+        self.assertEqual((profile.user, profile.national_code, profile.mobile_number),
+                         (self.student, self.student.username, "09121234567"))
+
     def test_upsert_preserves_credentials_and_blank_fields_and_retry_is_a_noop(self):
         general = [12345678, "کمپ المپیاد ریاضی", 1404, None, "یک", "09121234567", None]
         response = self.post([self.row, general])

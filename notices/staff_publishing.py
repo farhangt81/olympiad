@@ -6,6 +6,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from academics.models import Course, Olympiad
+from accounts.record_identity import matching_username
 from olympiad.staff import StaffChoicePermission, StaffSerializer, StaffViewSet
 from .models import Notice, TeacherNotice
 
@@ -53,7 +54,7 @@ class AudienceField(serializers.Field):
             length = 10 if student else 11
             if not isinstance(code, str) or len(code) != length or not code.isdecimal():
                 raise serializers.ValidationError(f"شناسهٔ مخاطب باید دقیقاً {length} رقم باشد.")
-            values[id_field] = code
+            values[id_field] = matching_username(code)
         if kind == "group":
             if not any(data.get(key) is not None for key in group_keys):
                 raise serializers.ValidationError("حداقل یک گروه را انتخاب کنید.")

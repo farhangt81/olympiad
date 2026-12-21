@@ -1,3 +1,4 @@
+import SearchSelect from "./SearchSelect";
 import TeacherPicker from "./TeacherPicker";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Pager, readError, useStaffData, type Errors, type Page } from "./staffApi";
@@ -23,8 +24,6 @@ const labels: Record<string, string> = {
 const videoOptions = <><option value="editing">در حال تدوین</option><option value="uploaded">بارگذاری شده</option></>;
 const attachments: AttachmentKey[] = ["lecture_note", "practice"];
 function choiceName(item: Choice) { return item.semester === undefined ? item.name : item.name + " · " + item.semester; }
-function options(items: Choice[]) { return items.map(item => <option value={item.id} key={item.id}>{choiceName(item)}</option>); }
-
 function Select({name, children, initial, required}: {
   name: string; children: ReactNode; initial?: string | number | null; required?: boolean;
 }) {
@@ -91,10 +90,11 @@ function MaterialEditor({config, row, choices, close}: {
     <h2>{row ? "ویرایش" : "افزودن"} {config.sessions ? "جلسه" : "فایل مهم"}</h2>
     <fieldset className="material-fields" disabled={busy}>
       <label>عنوان<input name="title" autoFocus required defaultValue={row?.title} /></label>
-      <Select name="course" required initial={row?.course}><option value="">انتخاب کنید</option>{options(choices.courses)}</Select>
+      <label htmlFor="material-course">کلاس</label>
+      <SearchSelect id="material-course" name="course" required defaultValue={row?.course} options={choices.courses} />
       <label htmlFor="material-olympiad">المپیاد</label>
-      <select id="material-olympiad" name="olympiad" value={subject} onChange={e => setSubject(e.target.value)}>
-        <option value="">عمومی</option>{options(choices.olympiads)}</select>
+      <SearchSelect id="material-olympiad" name="olympiad" value={subject} onChange={setSubject}
+        empty="عمومی" options={choices.olympiads} />
       <label>{labels[order]}<input name={order} inputMode="numeric" dir="ltr" required defaultValue={row?.[order]} /></label>
       {config.sessions ? <>
         <label>تاریخ شمسی<input name="date_jalali" dir="ltr" placeholder="۱۴۰۴/۰۷/۰۱" required defaultValue={row?.date_jalali} /></label>
@@ -155,8 +155,12 @@ export default function StaffMaterials({config}: {config: Config}) {
           setQuery(params.toString()); refresh("");
         }}>
           <label>جستجو<input name="search" type="search" defaultValue={filters.get("search") ?? ""} /></label>
-          <Select name="course" initial={filters.get("course")}><option value="">همهٔ کلاس‌ها</option>{options(choices?.courses ?? [])}</Select>
-          <Select name="olympiad" initial={filters.get("olympiad")}><option value="">همهٔ المپیادها</option>{options(choices?.olympiads ?? [])}</Select>
+          <div><label htmlFor="material-course">کلاس</label>
+            <SearchSelect id="material-course" name="course" defaultValue={filters.get("course")}
+              empty="همهٔ کلاس‌ها" options={choices?.courses} /></div>
+          <div><label htmlFor="material-olympiad">المپیاد</label>
+            <SearchSelect id="material-olympiad" name="olympiad" defaultValue={filters.get("olympiad")}
+              empty="همهٔ المپیادها" options={choices?.olympiads} /></div>
           {config.sessions && <>
             <Select name="video_status" initial={filters.get("video_status")}><option value="">همه</option>{videoOptions}</Select>
             {attachments.map(key => <Select key={key} name={key} initial={filters.get(key)}><option value="">همه</option>

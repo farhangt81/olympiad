@@ -46,6 +46,8 @@ class LinkedRecordForm(forms.ModelForm):
         scope = {field: data[field] for field in self.membership_fields}
         self.instance.user = resolve_membership(self._meta.model, self.instance, self.identifier_field,
                                                 identifier, scope)
+        if not self.instance.pk:
+            data[self.identifier_field] = self.instance.user.username
         return data
 
 

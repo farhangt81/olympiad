@@ -1,3 +1,4 @@
+import SearchSelect from "./SearchSelect";
 import { useState, type FormEvent } from "react";
 import { Pager, readError, useStaffData, type Errors, type Page } from "./staffApi";
 import "./staff.css";
@@ -53,11 +54,8 @@ function NoticeForm({ config, notice, targets, close }: {
   }
   function selectGroup(key: "course" | "olympiad", title: string, values: Option[]) {
     return <div><label htmlFor={"notice-" + key}>{title}</label>
-      <select id={"notice-" + key} value={audience[key] ?? ""} onChange={e =>
-        setAudience({ ...audience, [key]: e.target.value ? Number(e.target.value) : undefined })}>
-        <option value="">انتخاب کنید</option>
-        {values.map(item => <option key={item.id} value={item.id}>{optionLabel(item)}</option>)}
-      </select></div>;
+      <SearchSelect id={"notice-" + key} value={audience[key]} options={values}
+        onChange={id => setAudience({ ...audience, [key]: id ? Number(id) : undefined })} /></div>;
   }
   return <form className="staff-card notice-form" onSubmit={submit}>
     <h2>{notice ? "ویرایش اطلاعیه" : "اطلاعیهٔ جدید"}</h2>
@@ -133,12 +131,12 @@ export default function StaffNotices({ config }: { config: Config }) {
             <option value="">همهٔ مخاطبان</option>
             {Object.entries(labels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select></div>
-          {!config.teacher && <div><label htmlFor="course-filter">کلاس مخاطب</label><select id="course-filter" value={course} onChange={e => setCourse(e.target.value)}>
-            <option value="">همهٔ کلاس‌ها</option>{targets?.courses?.map(item => <option key={item.id} value={item.id}>{optionLabel(item)}</option>)}
-          </select></div>}
-          <div><label htmlFor="subject-filter">المپیاد مخاطب</label><select id="subject-filter" value={olympiad} onChange={e => setOlympiad(e.target.value)}>
-            <option value="">همهٔ المپیادها</option>{targets?.olympiads.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select></div><button>جستجو</button>
+          {!config.teacher && <div><label htmlFor="course-filter">کلاس مخاطب</label>
+            <SearchSelect id="course-filter" value={course} onChange={setCourse}
+              empty="همهٔ کلاس‌ها" options={targets?.courses} /></div>}
+          <div><label htmlFor="subject-filter">المپیاد مخاطب</label>
+            <SearchSelect id="subject-filter" value={olympiad} onChange={setOlympiad}
+              empty="همهٔ المپیادها" options={targets?.olympiads} /></div><button>جستجو</button>
         </form>
         {error ? <p role="alert">{error}</p> : !data ? <p role="status">در حال دریافت…</p> : <>
           {!data.count && <p>اطلاعیه‌ای پیدا نشد.</p>}

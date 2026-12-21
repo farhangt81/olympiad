@@ -1,3 +1,5 @@
+import SearchSelect from "./SearchSelect";
+import { asciiDigits } from "./digits";
 import { useState, type FormEvent } from "react";
 import { Pager, readError, useStaffData, type Errors, type Page } from "./staffApi";
 import ProfileImport from "./ProfileImport";
@@ -29,8 +31,6 @@ function formatValue(key: string, value: Row[string], choices: Choices) {
   }
   return String(value);
 }
-function choiceOptions(items: Choice[] = []) { return items.map(item => <option value={item.id} key={item.id}>{choiceName(item)}</option>); }
-
 function RecordForm({config, choices, row, close}: {
   config: Config; choices: Choices; row: Row | null; close: (saved: boolean) => void;
 }) {
@@ -62,13 +62,17 @@ function RecordForm({config, choices, row, close}: {
     {(config.teacher ? teacherGroups : studentGroups).map(([group, fields]) => <fieldset disabled={busy} key={group}>
       <legend>{group}</legend><div className="record-fields">{fields.map(key => <div key={key}>
         <label htmlFor={"record-" + key}>{labels[key]}</label>
-        {key === "course" || key === "olympiad" ? <select id={"record-" + key} name={key} required={key === "course"} defaultValue={row?.[key] ?? ""}>
-          <option value="">{key === "course" ? "انتخاب کنید" : "عمومی"}</option>
-          {choiceOptions(key === "course" ? choices.courses : choices.olympiads)}
-        </select> : <input id={"record-" + key} name={key} disabled={Boolean(row) && key === identity}
+        {key === "course" || key === "olympiad" ?
+          <SearchSelect id={"record-" + key} name={key} required={key === "course"} defaultValue={row?.[key]}
+            empty={key === "course" ? "انتخاب کنید" : "عمومی"} options={key === "course" ? choices.courses : choices.olympiads} /> : <input id={"record-" + key} name={key} disabled={Boolean(row) && key === identity}
           defaultValue={row?.[key] ?? ""} required={key === identity || key === "name"}
-          type={key === "gmail" ? "email" : key === "year" ? "number" : "text"}
-          inputMode={["national_code", "mobile_number", "parent_mobile_number"].includes(key) ? "numeric" : undefined}
+          type={key === "gmail" ? "email" : "text"}
+          onChange={key === "gmail" ? event => {
+            const field = event.currentTarget;
+            const normalized = asciiDigits(field.value);
+            if (normalized !== field.value) field.value = normalized;
+          } : undefined}
+          inputMode={["year", "national_code", "mobile_number", "parent_mobile_number"].includes(key) ? "numeric" : undefined}
           maxLength={key === identity ? (config.teacher ? 11 : 10) : key.endsWith("mobile_number") ? 12 : key === "gender" ? 5 : undefined}
           aria-invalid={Boolean(errors[key])} />}
         {errors[key] && <span className="error" role="alert">{errors[key].toString()}</span>}
@@ -146,11 +150,11 @@ export default function StaffRecords({config}: {config: Config}) {
         }}>
           <label>جستجو<input name="search" type="search" defaultValue={filters.get("search") ?? ""} /></label>
           {!config.teacher && <div><label htmlFor="filter-course">کلاس</label>
-            <select id="filter-course" name="course" defaultValue={filters.get("course") ?? ""}>
-              <option value="">همهٔ کلاس‌ها</option>{choiceOptions(choices?.courses)}</select></div>}
+            <SearchSelect id="filter-course" name="course" defaultValue={filters.get("course")}
+              empty="همهٔ کلاس‌ها" options={choices?.courses} /></div>}
           <div><label htmlFor="filter-olympiad">المپیاد</label>
-            <select id="filter-olympiad" name="olympiad" defaultValue={filters.get("olympiad") ?? ""}>
-              <option value="">همهٔ المپیادها</option><option value="none">عمومی</option>{choiceOptions(choices?.olympiads)}</select></div>
+            <SearchSelect id="filter-olympiad" name="olympiad" defaultValue={filters.get("olympiad")}
+              empty="همهٔ المپیادها" options={[{id: "none", name: "عمومی"}, ...choices?.olympiads ?? []]} /></div>
           {!config.teacher && ["grade", "gender"].map(key => <label key={key}>{labels[key]}
             <input name={key} defaultValue={filters.get(key) ?? ""} /></label>)}
           <button>جستجو</button>

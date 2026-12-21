@@ -14,8 +14,9 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
 from academics.models import Course, Olympiad
+from olympiad.digits import ascii_digits, digit_variants
 from .models import Profile
-from .record_identity import clean_identifier
+from .record_identity import clean_identifier, matching_username
 
 
 HEADERS = ("نام", "نام خانوادگی", "کد ملی", "المپیاد", "دوره", "پایه", "رشته تحصیلی", "جنسیت",
@@ -86,11 +87,13 @@ def read_row(cells, columns):
     if not year.isdecimal() or len(year) > 5 or int(year) > 32767:
         raise ValidationError("سال دوره باید عدد صحیح معتبر باشد.")
     attrs = {field: str(values[header]).strip() for header, field in TEXT_FIELDS.items() if header in values}
+    if "gmail" in attrs:
+        attrs["gmail"] = ascii_digits(attrs["gmail"])
     for header, field in (("شماره موبایل", "mobile_number"), ("موبایل اولیا", "parent_mobile_number")):
         if header in values:
             value = values[header]
             if isinstance(value, str):
-                attrs[field] = value.strip()
+                attrs[field] = ascii_digits(value.strip())
                 continue
             try:
                 attrs[field] = identifier(value, 11)
@@ -177,7 +180,7 @@ def single_match(items, label):
 @transaction.atomic
 def apply_rows(rows, errors, actor):
     # Lock logins in stable order, shared with the single-record membership writer.
-    codes = sorted({row[1] for row in rows})
+    codes = sorted({variant for row in rows for variant in digit_variants(row[1])})
     accounts = get_user_model().objects.only("pk", "username").select_for_update().order_by("username")
     users = accounts.in_bulk(codes, field_name="username")
     profiles = defaultdict(list)
@@ -196,6 +199,7 @@ def apply_rows(rows, errors, actor):
     unchanged = 0
     for number, code, name, subject, attrs in rows:
         try:
+            code = matching_username(code, users)
             if code not in users:
                 raise ValidationError("حساب کاربری با این کد ملی ثبت نشده است.")
             semester = attrs["year"]

@@ -17,6 +17,7 @@ from rest_framework.parsers import JSONParser
 from rest_framework.permissions import BasePermission
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
+from .digits import ascii_digits, digit_variants
 
 
 def capabilities(user, model):
@@ -66,6 +67,10 @@ class StaffSerializer(serializers.ModelSerializer):
         unknown = set(data) - writable
         if unknown:
             raise serializers.ValidationError({key: "این فیلد قابل ویرایش نیست." for key in unknown})
+        # Shallow copy only when converting structured input, including multipart uploads.
+        structured = {"starts_at", "ends_at", "bg_color", "date", "original_date", "gmail"}
+        if structured.intersection(data):
+            data = {key: ascii_digits(value) if key in structured else value for key, value in data.items()}
         return super().to_internal_value(data)
 
 
@@ -90,8 +95,9 @@ class StaffViewSet(viewsets.ModelViewSet):
         term = self.request.query_params.get("search", "").strip()
         if self.action == "list" and term:
             matches = Q()
-            for field in self.search_fields:
-                matches |= Q(**{field + "__icontains": term})
+            for variant in digit_variants(term):
+                for field in self.search_fields:
+                    matches |= Q(**{field + "__icontains": variant})
             rows = rows.filter(matches)
         return rows
 

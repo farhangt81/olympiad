@@ -1,3 +1,4 @@
+import SearchSelect from "./SearchSelect";
 import { useRef, useState, type FormEvent } from "react";
 import "./staff.css";
 import { Pager, readError, useStaffData, type Page, type Errors } from "./staffApi";
@@ -8,32 +9,6 @@ type Config = {
 };
 type Row = { id: number; name: string; semester?: number; support_course?: number | null; support_name?: string | null };
 const numbers = new Intl.NumberFormat("fa-IR", { useGrouping: false });
-
-function SupportPicker({ config, semester, row, selected, onChange }: {
-  config: Config; semester: string; row: Row | null; selected: number | null; onChange: (id: number | null) => void;
-}) {
-  const [query, setQuery] = useState("");
-  const [pageNumber, setPageNumber] = useState(1);
-  const params = new URLSearchParams({ semester, search: query, page: String(pageNumber) });
-  const { data: page, error } = useStaffData<Page<Row>>(semester && config.permissions.view ? config.url + "?" + params : null);
-  const options = page?.results.filter(item => item.id !== row?.id) ?? [];
-  const [chosenLabel, setChosenLabel] = useState(row?.support_name || "");
-  return <fieldset><legend>کلاس رفع اشکال</legend>
-    <label>جستجو در کلاس‌های این دوره<input type="search" value={query} disabled={!semester}
-      onChange={e => { setQuery(e.target.value); setPageNumber(1); }} /></label>
-    <label htmlFor="support-course">کلاس مرتبط</label>
-    <select id="support-course" value={selected ?? ""} onChange={e => {
-      onChange(e.target.value ? Number(e.target.value) : null);
-      setChosenLabel(e.target.selectedOptions[0].text);
-    }}>
-      <option value="">بدون کلاس مرتبط</option>
-      {selected && !options.some(item => item.id === selected) && <option value={selected}>{chosenLabel}</option>}
-      {options.map(item => <option value={item.id} key={item.id}>{item.name} (#{item.id})</option>)}
-    </select>
-    {error && <p role="alert">{error}</p>}
-    {page && <Pager page={page} number={pageNumber} move={setPageNumber} />}
-  </fieldset>;
-}
 
 const fields: Record<string, string> = { name: "نام", semester: "دوره", support_course: "کلاس رفع اشکال" };
 function Editor({ config, row, cancel, saved }: { config: Config; row: Row | null; cancel: () => void; saved: () => void }) {
@@ -62,11 +37,16 @@ function Editor({ config, row, cancel, saved }: { config: Config; row: Row | nul
     <h2>{row ? "ویرایش " : "افزودن "}{title}</h2>
     <label>نام<input required autoFocus value={name} onChange={e => setName(e.target.value)} /></label>
     {config.course && <>
-      <label>دوره<input required type="number" step="1" value={semester} onChange={e => {
+      <label>دوره<input required inputMode="numeric" pattern="-?[0-9۰-۹٠-٩]+" value={semester} onChange={e => {
         setSemester(e.target.value); setSupport(null);
       }} /></label>
-      {config.permissions.view && <SupportPicker key={semester} config={config} semester={semester} row={row}
-        selected={support} onChange={setSupport} />}
+      {config.permissions.view && <div>
+        <label htmlFor="support-course">کلاس رفع اشکال</label>
+        <SearchSelect key={semester} id="support-course" disabled={!semester} exclude={row?.id}
+          remote={config.url + "?semester=" + encodeURIComponent(semester)} value={support}
+          initialLabel={row?.support_name ?? ""} empty="بدون کلاس مرتبط"
+          onChange={id => setSupport(id ? Number(id) : null)} />
+      </div>}
     </>}
     {Object.entries(errors).map(([field, messages]) =>
       <p className="error" role="alert" key={field}>{fields[field] && fields[field] + " — "}{[messages].flat().join(" ")}</p>)}
@@ -113,7 +93,7 @@ export default function StaffCatalog({ config }: { config: Config }) {
           setPageNumber(1); setRevision(n => n + 1);
         }}>
           <label>جستجو بر اساس نام<input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label>
-          {config.course && <label>دوره<input type="number" value={term} onChange={e => setTerm(e.target.value)} /></label>}
+          {config.course && <label>دوره<input inputMode="numeric" pattern="-?[0-9۰-۹٠-٩]+" value={term} onChange={e => setTerm(e.target.value)} /></label>}
           <button>جستجو</button>
         </form>
         {error ? <p className="error" role="alert">{error}</p> : !page ? <p role="status">در حال دریافت…</p> :

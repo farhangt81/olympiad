@@ -1,5 +1,4 @@
 from django.contrib.auth import login, logout
-from django.contrib.auth.forms import AuthenticationForm
 from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
@@ -12,6 +11,7 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .forms import LoginForm
 from .navigation import workspace_navigation
 
 
@@ -46,7 +46,7 @@ class SessionLogin(SessionEndpoint):
     def post(self, request):
         credentials = Credentials(data=request.data)
         credentials.is_valid(raise_exception=True)
-        form = AuthenticationForm(request=request, data=credentials.validated_data)
+        form = LoginForm(request=request, data=credentials.validated_data)
         if not form.is_valid():
             return Response({"detail": "نام کاربری یا رمز عبور صحیح نیست."}, status=400)
         login(request, form.get_user())

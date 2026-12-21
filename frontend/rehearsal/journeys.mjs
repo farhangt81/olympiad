@@ -66,13 +66,20 @@ export async function createSessions(browser, origin, width, password) {
 }
 
 async function checkStaffCalendarViews(page) {
-  const course = page.locator('select[name="course"]');
-  const olympiad = page.locator('select[name="olympiad"]');
-  const courseOption = course.locator("option").filter({ hasText: "Rehearsal course" }).first();
-  const [courseId] = await course.selectOption(await courseOption.getAttribute("value"));
-  await page.waitForURL(url => url.searchParams.get("course") === courseId);
-  const [subjectId] = await olympiad.selectOption({ label: "Rehearsal olympiad" });
-  await page.waitForURL(url => url.searchParams.get("olympiad") === subjectId);
+  const course = page.locator('.schedule-filters input[name="course"]');
+  const olympiad = page.locator('.schedule-filters input[name="olympiad"]');
+  const courseSearch = page.locator("#filter-course");
+  await courseSearch.click();
+  await courseSearch.fill("Rehearsal");
+  await page.getByRole("option", { name: /Rehearsal course/ }).waitFor();
+  await courseSearch.press("ArrowDown");
+  await courseSearch.press("Enter");
+  await page.waitForURL(url => url.searchParams.has("course"));
+  const courseId = new URL(page.url()).searchParams.get("course");
+  await page.locator("#filter-olympiad").fill("Rehearsal");
+  await page.getByRole("option", { name: "Rehearsal olympiad" }).click();
+  await page.waitForURL(url => url.searchParams.has("olympiad"));
+  const subjectId = new URL(page.url()).searchParams.get("olympiad");
   await page.getByRole("link", { name: "ماه", exact: true }).click();
   await page.locator(".month-cell").filter({ hasText: "Rehearsal course" }).first().click();
   await page.getByRole("button", { name: /Rehearsal class/ }).first().waitFor();

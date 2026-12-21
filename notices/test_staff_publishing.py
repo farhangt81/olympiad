@@ -32,6 +32,14 @@ class StaffPublishingTests(TestCase):
     def publish(self, url, audience, text="زمان برگزاری تغییر کرد"):
         return self.client.post(url, {"text": text, "audience": audience}, content_type="application/json")
 
+    def test_local_digits_deliver_to_one_recipient_and_preserve_prose(self):
+        self.grant("add_notice")
+        sent = self.publish(self.student_url, {"type": "individual", "recipient": "۰۰۰۰۰۰۰۰٠١"}, "جلسه ۱۲")
+        self.assertEqual(sent.status_code, 201)
+        self.assertEqual(Notice.objects.get().text, "جلسه ۱۲")
+        self.assertEqual(self.feed_ids(self.student, "notice_api"), [sent.json()["id"]])
+        self.assertEqual(self.feed_ids(self.outsider, "notice_api"), [])
+
     def feed_ids(self, user, route):
         reader = Client()
         reader.force_login(user)
@@ -65,6 +73,15 @@ class StaffPublishingTests(TestCase):
         self.assertEqual(self.client.delete(detail).status_code, 204)
         self.assertEqual(self.feed_ids(self.outsider, "notice_api"), [])
         self.assertEqual(list(LogEntry.objects.order_by("pk").values_list("action_flag", flat=True)), [ADDITION, CHANGE, DELETION])
+
+    def test_distinct_legacy_recipients_do_not_share_an_individual_notice(self):
+        self.grant("add_notice")
+        legacy = User.objects.create_user("۰۰۰۰۰۰۰۰۰۱")
+        conflict = self.publish(self.student_url, {"type": "individual", "recipient": "٠٠٠٠٠٠٠٠٠١"})
+        self.assertEqual(conflict.status_code, 400)
+        sent = self.publish(self.student_url, {"type": "individual", "recipient": legacy.username})
+        self.assertEqual(self.feed_ids(legacy, "notice_api"), [sent.json()["id"]])
+        self.assertEqual(self.feed_ids(self.student, "notice_api"), [])
 
     def test_teacher_scope_and_legacy_mixed_target(self):
         self.grant("change_teachernotice", "add_teachernotice")

@@ -1,3 +1,5 @@
+import { asciiDigits } from "./digits";
+import SearchSelect from "./SearchSelect";
 import { useState, type FormEvent } from "react";
 import type { Config } from "./StaffCalendar";
 import type { Choices } from "./ScheduleFields";
@@ -77,16 +79,16 @@ export default function CourseColors({config, close}: {config: Config; close: ()
     </> : <form onSubmit={submit}>
       {deleting && editor ? <p>رنگ «{title(editor)}» حذف شود؟</p> : choices.data ?
         <fieldset className="material-fields" disabled={busy || conflict}>
-          <label htmlFor="color-course">کلاس</label><select id="color-course" name="course" required defaultValue={editor ? editor.course ?? "unassigned" : ""}>
-            <option value="" disabled>انتخاب کنید</option><option value="unassigned">جلسات بدون کلاس</option>{choices.data.courses.map(c => <option value={c.id} key={c.id}>{c.name} · {c.semester}</option>)}
-          </select>
-          <label htmlFor="color-subject">المپیاد</label><select id="color-subject" name="olympiad" defaultValue={editor?.olympiad ?? ""}>
-            <option value="">رنگ پیش‌فرض کلاس</option>{choices.data.olympiads.map(o => <option value={o.id} key={o.id}>{o.name}</option>)}
-          </select>
+          <label htmlFor="color-course">کلاس</label>
+          <SearchSelect id="color-course" name="course" required defaultValue={editor ? editor.course ?? "unassigned" : ""}
+            options={[{id: "unassigned", name: "جلسات بدون کلاس"}, ...choices.data.courses]} />
+          <label htmlFor="color-subject">المپیاد</label>
+          <SearchSelect id="color-subject" name="olympiad" defaultValue={editor?.olympiad}
+            empty="رنگ پیش‌فرض کلاس" options={choices.data.olympiads} />
           <label htmlFor="calendar-color">رنگ تقویم</label>
           <input type="color" id="calendar-color" value={/^#[0-9a-f]{6}$/i.test(value) ? value : defaultColor}
             onChange={e => setValue(e.target.value.toUpperCase())} />
-          <label>کد رنگ<input dir="ltr" value={value} maxLength={7} pattern="#[a-fA-F0-9]{6}" required onChange={e => setValue(e.target.value)} /></label>
+          <label>کد رنگ<input dir="ltr" value={value} maxLength={7} pattern="#[a-fA-F0-9]{6}" required onChange={e => setValue(asciiDigits(e.target.value))} /></label>
         </fieldset> : !loadError && <p role="status">در حال دریافت کلاس‌ها…</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="staff-actions">

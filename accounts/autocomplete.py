@@ -1,5 +1,7 @@
 from dal import autocomplete
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
+from olympiad.digits import digit_variants
 
 from .models import Teacher
 
@@ -9,7 +11,10 @@ def teacher_choices(olympiad=None, search=None):
     if olympiad:
         rows = rows.filter(olympiad_id=olympiad)
     if search:
-        rows = rows.filter(name__icontains=search)
+        matches = Q()
+        for variant in digit_variants(search):
+            matches |= Q(name__icontains=variant)
+        rows = rows.filter(matches)
     return rows
 
 

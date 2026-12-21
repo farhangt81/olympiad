@@ -1,7 +1,15 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
+from .record_identity import matching_username
 
 class LoginForm(AuthenticationForm):
+    def clean_username(self):
+        username = self.cleaned_data["username"]
+        try:
+            return matching_username(username)
+        except forms.ValidationError:
+            raise self.get_invalid_login_error() from None
+
     def __init__(self, request = ..., *args, **kwargs):
         super().__init__(request, *args, **kwargs)
         self.fields['username'].label = 'نام کاربری'

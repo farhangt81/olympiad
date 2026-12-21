@@ -123,8 +123,9 @@
 .schedule-controls .staff-actions { margin: 0; }
 .schedule-controls button { min-height: 2.8rem; }
 .schedule-filters { flex: 1 1 30rem; min-width: 0; }
-.schedule-filters label { flex: 1 1 9rem; max-width: 16rem; min-width: 0; margin: 0; font-size: .85rem; color: var(--muted); }
-.schedule-filters select {
+.schedule-filters > div { flex: 1 1 9rem; max-width: 16rem; min-width: 0; margin: 0; font-size: .85rem; color: var(--muted); }
+.schedule-filters label { margin: 0; }
+.schedule-filters input[role=combobox] {
   display: block; width: 100%; margin-top: .2rem; min-height: 2.8rem; padding-inline: .6rem;
   font: inherit; font-size: 1rem; font-weight: normal; color: var(--ink); background: white;
   border: 1px solid #acbfba; border-radius: .5rem; text-overflow: ellipsis;

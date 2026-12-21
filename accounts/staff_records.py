@@ -6,7 +6,8 @@ from rest_framework.permissions import BasePermission
 
 from academics.models import Course, Olympiad
 from olympiad.staff import StaffChoicePermission, StaffSerializer, StaffViewSet
-from .record_identity import clean_identifier, resolve_membership
+from olympiad.digits import ascii_digits, digit_variants
+from .record_identity import clean_identifier, matching_username, resolve_membership
 from .models import Profile, Teacher
 from .profile_import import ImportProblem, can_import, import_profiles, workbook_template
 
@@ -29,8 +30,10 @@ class RecordSerializer(StaffSerializer):
         identifier = self.initial_data.get(self.identifier)
         if instance and identifier is not None:
             current = self.fields[self.identifier].get_attribute(instance)
-            if identifier != current:
+            if identifier != current and matching_username(identifier) != current:
                 raise serializers.ValidationError({self.identifier: "شناسهٔ حساب قابل تغییر نیست."})
+            if self.identifier in attrs:
+                attrs[self.identifier] = current
         # A teacher's mobile is represented by user.username. Never write into User.
         attrs.pop("user", None)
         scope = {field: attrs.get(field, getattr(instance, field, None)) for field in self.membership_fields}
@@ -38,6 +41,8 @@ class RecordSerializer(StaffSerializer):
                                   identifier.strip() if identifier else None, scope)
         if not instance:
             attrs["user"] = user
+            if self.identifier in attrs:
+                attrs[self.identifier] = user.username
         return attrs
 
 
@@ -45,6 +50,12 @@ class ProfileSerializer(RecordSerializer):
     identifier = "national_code"
     membership_fields = ("course", "olympiad")
     national_code = IdentifierField(10)
+
+    def validate_mobile_number(self, value):
+        return ascii_digits(value)
+
+    def validate_parent_mobile_number(self, value):
+        return ascii_digits(value)
 
     class Meta:
         model = Profile
@@ -87,7 +98,10 @@ class StaffRecords(StaffViewSet):
                         value = serializers.IntegerField(min_value=1, max_value=2**63 - 1).run_validation(value)
                     except serializers.ValidationError as exc:
                         raise serializers.ValidationError({key: exc.detail}) from exc
-                rows = rows.filter(**{key: value})
+                if key == "grade":
+                    rows = rows.filter(grade__in=digit_variants(value))
+                else:
+                    rows = rows.filter(**{key: value})
         return rows
 
     @action(detail=False, methods=["get"], permission_classes=[StaffChoicePermission])
