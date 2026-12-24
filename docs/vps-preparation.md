@@ -78,7 +78,21 @@ Use a separate test browser profile that trusts the rehearsal CA for https://loc
 
 ## Storage, recovery and the empty production target
 
-Before uploading or deleting anything in rehearsal, edit .local/rehearsal/django.env privately. Use an FTP account restricted to a dedicated staging directory, the matching absolute FTP directory, HTTPS origin and nonempty public path. Keep the generated signing key. The storage check writes a temporary file, verifies its public bytes and removes it. Check an authorized staff upload and student download in the isolated directory.
+Use explicit FTPS on port 21 with the provider hostname whose certificate matches. The web service needs `PARSPACK_FTP_HOST`, `PARSPACK_FTP_USER` and a private password. To mount a password file in the web service alone, merge the following under `services.web` in the private `.local/nginx.yaml` override. The file on the VPS must be readable by the web process (UID 10001, mode 0400) inside a root-only parent directory. Leave `PARSPACK_FTP_PASS` blank. Recreate the web container after rotating a mounted file.
+
+```yaml
+environment:
+  PARSPACK_FTP_PASS_FILE: /run/secrets/parspack_password
+volumes:
+  - type: bind
+    source: /etc/olympiad-storage/parspack_password
+    target: /run/secrets/parspack_password
+    read_only: true
+    bind:
+      create_host_path: false
+```
+
+Set `PARSPACK_REHEARSAL=True` in the private rehearsal Django environment, `PARSPACK_FTP_DIR=/domains/<account>.parspack.net/public_html/olympiad-rehearsal/uploads/`, `PARSPACK_PUBLIC_URL=https://dl.talayiha.ir` and `PARSPACK_PUBLIC_PATH=olympiad-rehearsal/uploads`. Replace the account placeholder. Keep the generated signing key. The check uses one temporary file and verifies encrypted upload, HTTPS download and cleanup. Prefer separate provider credentials when available. With a shared account the application limits writes to its rehearsal path, but the account itself still has broader access. New rehearsal names carry a rehearsal prefix. Copied records retain the original download URLs. Do not copy rehearsal rows into production.
 
 ```bash
 bash deploy/prepare-vps.sh storage
@@ -103,7 +117,7 @@ Close the SSH tunnel. The next step stops only the rehearsal proxy and web servi
 bash deploy/prepare-vps.sh restore
 ```
 
-After the rehearsal passes, configure the separate production Parspack credentials, FTP directory and public path in .local/live/django.env. Verify them against the provider. Keep DJANGO_REACT_PORTAL=False for the database cutover.
+For production keep `PARSPACK_REHEARSAL=False`, the provider's absolute directory ending in `public_html/talayiha.school/`, and `PARSPACK_PUBLIC_PATH=talayiha.school`. Keep `DJANGO_REACT_PORTAL=False` for the database cutover. Use the private web-only secret mount and verify the folder without writing test files to production. Set up [encrypted backups](postgres-backups.md). Run the following initialization only for a new target volume.
 
 ```bash
 bash deploy/prepare-vps.sh live-db

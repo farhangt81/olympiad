@@ -126,9 +126,10 @@ DJANGO_REACT_PORTAL=False
 PARSPACK_FTP_HOST=
 PARSPACK_FTP_USER=
 PARSPACK_FTP_PASS=
+PARSPACK_REHEARSAL={env == "rehearsal"}
 PARSPACK_FTP_DIR=
 PARSPACK_PUBLIC_URL=https://dl.talayiha.ir
-PARSPACK_PUBLIC_PATH=talayiha.school
+PARSPACK_PUBLIC_PATH={"olympiad-rehearsal/uploads" if env == "rehearsal" else "talayiha.school"}
 """)
 PY
     check_stack rehearsal
@@ -164,13 +165,15 @@ PY
     python3 - <<'PY'
 from pathlib import Path
 env=dict(s.split("=",1) for s in Path(".local/rehearsal/django.env").read_text().splitlines() if "=" in s and not s.startswith("#"))
-for k in ["FTP_HOST","FTP_USER","FTP_PASS","FTP_DIR","PUBLIC_URL","PUBLIC_PATH"]:
+if env.get("PARSPACK_REHEARSAL", "").lower() != "true":
+    raise SystemExit("Set PARSPACK_REHEARSAL=True for the staging check")
+for k in ["FTP_HOST","FTP_USER","FTP_DIR","PUBLIC_URL","PUBLIC_PATH"]:
     if not env.get("PARSPACK_"+k,"").strip(): raise SystemExit("Missing staging Parspack "+k)
 from posixpath import normpath
 if normpath(env["PARSPACK_FTP_DIR"]) in ("/","/public_html","/public_html/talayiha.school") or normpath("/"+env["PARSPACK_PUBLIC_PATH"].strip("/")) in ("/","/talayiha.school"):
     raise SystemExit("Use isolated staging paths")
 PY
-    school_stack rehearsal up -d --force-recreate --no-deps --wait --wait-timeout 90 web
+    school_stack rehearsal up -d --no-build --force-recreate --no-deps --wait --wait-timeout 90 web
     school_stack rehearsal exec -T web python manage.py check_parspack_upload
     ;;
   restore)

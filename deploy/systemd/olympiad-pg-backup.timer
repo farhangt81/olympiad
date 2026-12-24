@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily encrypted Olympiad database backup
+
+[Timer]
+OnCalendar=*-*-* 04:15:00 Asia/Tehran
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

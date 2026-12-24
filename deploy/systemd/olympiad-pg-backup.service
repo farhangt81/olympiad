@@ -1,0 +1,22 @@
+[Unit]
+Description=Encrypted Olympiad PostgreSQL backup
+After=docker.service
+StartLimitIntervalSec=1h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/olympiad-pg-backup
+RuntimeDirectory=olympiad-pg-backup
+RuntimeDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=20min
+Restart=on-failure
+RestartSec=10min
+Nice=10
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/backups/olympiad-postgres
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX

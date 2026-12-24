@@ -23,3 +23,9 @@ SECURE_HSTS_SECONDS = 3600
 # require a separate decision by the owner of the entire domain.
 SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
 REACT_PORTAL_ENABLED = config("DJANGO_REACT_PORTAL", default=False, cast=bool)
+
+# A misconfigured local preview must never write to the live download directory.
+if SITE_HOST == "localhost" and (PARSPACK_FTP_PASS_FILE or PARSPACK_FTP_PASS) and not PARSPACK_REHEARSAL:
+    raise ImproperlyConfigured("Enable the isolated Parspack rehearsal directory for local previews.")
+if SITE_HOST == "talayiha.school" and PARSPACK_REHEARSAL:
+    raise ImproperlyConfigured("Do not use the rehearsal upload directory in production.")

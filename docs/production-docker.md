@@ -68,7 +68,7 @@ olympiad_staging run --rm --no-deps -T -e DJANGO_SETTINGS_MODULE=olympiad.postgr
 
 ## Verify Parspack uploads
 
-Set the staging FTP credentials and `PARSPACK_FTP_DIR` to an isolated writable directory. Set `PARSPACK_PUBLIC_URL` to its HTTPS download origin and `PARSPACK_PUBLIC_PATH` to the URL path that maps to the FTP directory. An empty public path uses the root of that origin. The production URL path defaults to `talayiha.school`.
+Use the [restricted FTPS staging settings](vps-preparation.md#storage-recovery-and-the-empty-production-target). The probe refuses to run against production. The application preserves the production download prefix for files referenced by imported records.
 
 ```sh
 olympiad_staging exec -T web python manage.py check_parspack_upload
@@ -77,6 +77,8 @@ olympiad_staging exec -T web python manage.py check_parspack_upload
 The check uploads a uniquely named text file under `files/`, compares the bytes served over HTTPS and removes the FTP probe. It does not create database rows. If cleanup fails, the command prints the probe's relative path. After the probe succeeds, use a staff staging login to upload an important file and session attachment, then download both with an eligible student login. Verify that an unenrolled account has no file link in the materials page.
 
 ## Back up and verify a restore
+
+For scheduled production backups, see the [VPS and Mac recovery guide](postgres-backups.md).
 
 Pause staging writes while making and comparing the dump. The check creates a fresh scratch database in the staging PostgreSQL cluster, restores transactionally, compares table contents and sequences, then verifies that Django can connect as the application role and sees the expected migrations. It removes the scratch database and retains the archive. Keep the archive in private storage and use a unique filename.
 

@@ -166,7 +166,9 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 PARSPACK_FTP_HOST = config("PARSPACK_FTP_HOST", default="")
 PARSPACK_FTP_USER = config("PARSPACK_FTP_USER", default="")
 PARSPACK_FTP_PASS = config("PARSPACK_FTP_PASS", default="")
+PARSPACK_FTP_PASS_FILE = config("PARSPACK_FTP_PASS_FILE", default="")
 PARSPACK_FTP_DIR = config("PARSPACK_FTP_DIR", default="/public_html/talayiha.school/")
+PARSPACK_REHEARSAL = config("PARSPACK_REHEARSAL", default=False, cast=bool)
 
 # ۲. دامنه عمومی دانلود
 # این آدرسی است که کاربر در مرورگر تایپ می‌کند و فایل را دریافت می‌کند
