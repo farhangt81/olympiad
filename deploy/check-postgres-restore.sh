@@ -10,6 +10,9 @@ fi
 archive=$1
 shift
 compose=(docker compose "$@")
+if [[ ${OLYMPIAD_DOCKER_SUDO:-0} == 1 ]]; then
+    compose=(sudo /usr/bin/docker compose "$@")
+fi
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 report_dir=$(mktemp -d)
 restore_database="restore_check_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
