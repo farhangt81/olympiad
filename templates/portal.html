@@ -4,11 +4,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>سامانهٔ المپیاد طلایی‌ها</title>
+  <title>{% if staff_preview %}نسخهٔ آزمایشی | {% endif %}سامانهٔ المپیاد طلایی‌ها</title>
   {% for path in entry.css %}<link rel="stylesheet" href="{% static path %}">{% endfor %}
   <script type="module" src="{% static entry.script %}"></script>
 </head>
 <body>
+  {% if staff_preview %}
+  <aside style="background:#fff1c2;color:#593700;padding:.65rem 1rem;text-align:center;line-height:1.75">
+    <strong>نسخهٔ آزمایشی کارکنان</strong> · تغییرات اینجا روی سایت اصلی اثری ندارد. فقط اطلاعات و فایل‌های آزمایشی وارد کنید.
+  </aside>
+  {% endif %}
   {% if schedule %}{{ schedule|json_script:"staff-schedule" }}{% endif %}
   {% if calendar_window %}{{ calendar_window|json_script:"calendar-window" }}{% endif %}
   {% if catalog %}{{ catalog|json_script:"staff-catalog" }}{% endif %}

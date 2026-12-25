@@ -1,0 +1,30 @@
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	@wrongHost not host {$SITE_HOST}
+	respond @wrongHost 404
+	header {
+		Cache-Control "private, no-store"
+		X-Robots-Tag "noindex, nofollow, noarchive"
+		Referrer-Policy "no-referrer"
+	}
+	basic_auth {
+		review {$GATE_HASH}
+	}
+	request_body {
+		max_size 50MB
+	}
+	handle_path /static/* {
+		root * /srv/static
+		file_server
+	}
+	handle {
+		reverse_proxy web:8000 {
+			header_up -Authorization
+			header_up X-Forwarded-Proto https
+		}
+	}
+}

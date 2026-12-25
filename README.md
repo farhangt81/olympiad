@@ -70,6 +70,8 @@ The calendar supports a daily agenda, Saturday-first weeks, and Jalali months. S
 
 Open **جلسات** or **فایل‌های مهم**, set the search, filters and ordering, then choose **خروجی اکسل**. The workbook includes all matching pages. In **تقویم کلاس‌ها**, choose the day, Saturday–Friday week or Jalali month and the class and olympiad filters before downloading. The workbook shows effective occurrences, original dates and status. Cancelled classes have no join link. These read-only downloads require the corresponding staff view or change permission, independently of the React switches.
 
+See [private staff review](docs/staff-preview.md) for a separate, password-protected React site with its own PostgreSQL database and test uploads.
+
 ### Release assets and workflow rollback
 
 Build with the lockfile and collect the assets into a directory for this release. Run from the repository root with the Django environment configured.
