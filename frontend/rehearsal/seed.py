@@ -30,7 +30,9 @@ def seed():
     for model in (Course, Olympiad, Session, ImportantFile, Profile, Teacher, CourseNotice, CourseNoticeColor, Notice, TeacherNotice):
         staff.user_permissions.add(Permission.objects.get(content_type__app_label=model._meta.app_label,
                                                          codename="view_" + model._meta.model_name))
-    staff.user_permissions.add(*Permission.objects.filter(codename__in=("change_course", "add_profile", "change_profile")))
+    staff.user_permissions.add(*Permission.objects.filter(
+        codename__in=("add_course", "change_course", "add_profile", "change_profile")
+    ))
     CourseNoticeColor.objects.create(course=course, olympiad=subject, bg_color="#123456")
     CourseNotice.objects.create(course=course, olympiad=subject, teacher=teacher, start_date="2026-03-21",
                                 starts_at="10:00", ends_at="11:00", topic="Rehearsal class")

@@ -4,33 +4,19 @@ from django.core.exceptions import ValidationError as ModelValidationError
 from rest_framework import serializers
 from rest_framework.exceptions import APIException
 
-from olympiad.staff import StaffSerializer, StaffViewSet, capabilities
+from olympiad.staff import StaffSerializer, StaffViewSet
 from .models import Course, Olympiad
 
 
 class CourseSerializer(StaffSerializer):
-    support_name = serializers.CharField(source="support_course.name", read_only=True, default=None)
-
     class Meta:
         model = Course
-        fields = ["id", "name", "semester", "support_course", "support_name"]
-
-    def to_internal_value(self, data):
-        if isinstance(data, dict) and data.get("support_course") is not None:
-            if not capabilities(self.context["request"].user, Course)["view"]:
-                raise serializers.ValidationError({"support_course": "برای انتخاب کلاس مرتبط، دسترسی مشاهده لازم است."})
-        return super().to_internal_value(data)
+        fields = ["id", "name", "semester"]
 
     def validate(self, attrs):
         candidate = copy(self.instance) if self.instance else Course()
         for field, value in attrs.items():
             setattr(candidate, field, value)
-        if candidate.support_course_id:
-            # Serialize linking a course with edits to the target's semester.
-            target = Course.objects.select_for_update().filter(pk=candidate.support_course_id).first()
-            if target is None:
-                raise serializers.ValidationError({"support_course": "کلاس مرتبط دیگر موجود نیست."})
-            candidate.support_course = target
         try:
             candidate.clean()
         except ModelValidationError as exc:
@@ -46,7 +32,7 @@ class OlympiadSerializer(StaffSerializer):
 
 class SupportCourseInUse(APIException):
     status_code = 409
-    default_detail = "ابتدا ارتباط این کلاس رفع اشکال را از کلاس‌های دیگر بردارید."
+    default_detail = "این کلاس به کلاس دیگری مرتبط است و قابل حذف نیست."
 
 
 class StaffCourses(StaffViewSet):
@@ -61,8 +47,6 @@ class StaffCourses(StaffViewSet):
     def get_queryset(self):
         rows = super().get_queryset()
         semester = self.request.query_params.get("semester")
-        if self.action in ("list", "retrieve"):
-            rows = rows.select_related("support_course")
         if self.action == "list" and semester:
             field = serializers.IntegerField(min_value=-2147483648, max_value=2147483647)
             try:

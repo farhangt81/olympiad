@@ -1,4 +1,3 @@
-import SearchSelect from "./SearchSelect";
 import { useRef, useState, type FormEvent } from "react";
 import "./staff.css";
 import { Pager, readError, useStaffData, type Page, type Errors } from "./staffApi";
@@ -7,14 +6,13 @@ type Config = {
   course: boolean; url: string; csrf: string;
   permissions: { view: boolean; add: boolean; change: boolean; delete: boolean };
 };
-type Row = { id: number; name: string; semester?: number; support_course?: number | null; support_name?: string | null };
+type Row = { id: number; name: string; semester?: number };
 const numbers = new Intl.NumberFormat("fa-IR", { useGrouping: false });
 
-const fields: Record<string, string> = { name: "نام", semester: "دوره", support_course: "کلاس رفع اشکال" };
+const fields: Record<string, string> = { name: "نام", semester: "دوره" };
 function Editor({ config, row, cancel, saved }: { config: Config; row: Row | null; cancel: () => void; saved: () => void }) {
   const [name, setName] = useState(row?.name ?? "");
   const [semester, setSemester] = useState(String(row?.semester ?? ""));
-  const [support, setSupport] = useState(row?.support_course ?? null);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const title = config.course ? "کلاس" : "المپیاد";
@@ -23,7 +21,7 @@ function Editor({ config, row, cancel, saved }: { config: Config; row: Row | nul
     if (busy) return;
     setErrors({}); setBusy(true);
     try {
-      const body = config.course ? { name, semester, support_course: support } : { name };
+      const body = config.course ? { name, semester } : { name };
       const response = await fetch(config.url + (row ? row.id + "/" : ""), {
         method: row ? "PUT" : "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": config.csrf },
         body: JSON.stringify(body),
@@ -36,18 +34,8 @@ function Editor({ config, row, cancel, saved }: { config: Config; row: Row | nul
   return <form className="staff-card" onSubmit={submit}>
     <h2>{row ? "ویرایش " : "افزودن "}{title}</h2>
     <label>نام<input required autoFocus value={name} onChange={e => setName(e.target.value)} /></label>
-    {config.course && <>
-      <label>دوره<input required inputMode="numeric" pattern="-?[0-9۰-۹٠-٩]+" value={semester} onChange={e => {
-        setSemester(e.target.value); setSupport(null);
-      }} /></label>
-      {config.permissions.view && <div>
-        <label htmlFor="support-course">کلاس رفع اشکال</label>
-        <SearchSelect key={semester} id="support-course" disabled={!semester} exclude={row?.id}
-          remote={config.url + "?semester=" + encodeURIComponent(semester)} value={support}
-          initialLabel={row?.support_name ?? ""} empty="بدون کلاس مرتبط"
-          onChange={id => setSupport(id ? Number(id) : null)} />
-      </div>}
-    </>}
+    {config.course && <label>دوره<input required inputMode="numeric" pattern="-?[0-9۰-۹٠-٩]+"
+      value={semester} onChange={e => setSemester(e.target.value)} /></label>}
     {Object.entries(errors).map(([field, messages]) =>
       <p className="error" role="alert" key={field}>{fields[field] && fields[field] + " — "}{[messages].flat().join(" ")}</p>)}
     <div className="staff-actions"><button disabled={busy}>ذخیره</button>
@@ -100,7 +88,6 @@ export default function StaffCatalog({ config }: { config: Config }) {
           <>{!page.count && <p>موردی پیدا نشد.</p>}
             <ul className="staff-rows">{page.results.map(row => <li key={row.id}><div>
               <strong>{row.name}</strong>{config.course && <span>دورهٔ {numbers.format(row.semester!)}</span>}
-              {row.support_name && <span>کلاس رفع اشکال: {row.support_name}</span>}
             </div><div className="staff-actions">
               {rights.change && <button className="secondary" onClick={() => { setMessage(""); setEditor(row); }}>ویرایش</button>}
               {rights.delete && <button className="secondary" disabled={busy} onClick={() => remove(row)}>حذف</button>}

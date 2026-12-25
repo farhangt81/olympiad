@@ -124,6 +124,17 @@ export async function checkStage({ tabs, width, failures }, password, disabled, 
         await page.locator(react(flag) ? "summary" : ".course-header").filter({ hasText: "Rehearsal course" }).click();
       }
       await page.getByText(record, { exact: false }).first().waitFor();
+      if (flag === "STAFF_COURSES" && react(flag) && !disabled.size) {
+        for (const [action, title, name] of [["افزودن کلاس", "افزودن کلاس", ""], ["ویرایش", "ویرایش کلاس", record]]) {
+          await page.getByRole("button", { name: action, exact: true }).click();
+          await page.getByRole("heading", { name: title }).waitFor();
+          assert.equal(await page.getByLabel("نام", { exact: true }).inputValue(), name);
+          await page.getByLabel("دوره", { exact: true }).waitFor();
+          assert.equal(await page.getByLabel("کلاس رفع اشکال").count(), 0);
+          assert.equal(await page.getByPlaceholder("بدون کلاس مرتبط").count(), 0);
+          await page.getByRole("button", { name: "انصراف" }).click();
+        }
+      }
       if (react(flag) && (flag === "STUDENT_CALENDAR" || flag === "STAFF_CALENDAR")) {
         const lesson = page.getByRole("button", { name: /Rehearsal class/ }).first();
         await lesson.click();

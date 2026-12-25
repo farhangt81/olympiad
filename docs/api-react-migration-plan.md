@@ -23,7 +23,7 @@ Proposed against `main` at `82e14f1`. The target is a Persian, right-to-left Rea
 
 ### Phase 5 progress
 
-The first workflow covers course and olympiad setup. Staff can search, create, edit, and delete records in React under their existing model permissions. Course setup supports semester filtering and same-semester support-course selection. Django records successful writes in its admin history.
+The first workflow covers course and olympiad setup. Staff can search, create, edit, and delete records in React under their existing model permissions. Course setup supports semester filtering. Staff edit the name and semester only. Existing support-course links continue to control access to materials and are hidden from staff forms and the catalog API. Django records successful writes in its admin history.
 
 Staff can also publish, retarget, and remove student and teacher notices through React. Each feed uses its own model permissions. Staff can search notices and filter by audience and group. Both reader feeds reflect saved changes immediately.
 

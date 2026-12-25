@@ -9,7 +9,6 @@ type Props = {
   name?: string;
   options?: Choice[];
   remote?: string;
-  exclude?: number;
   initialLabel?: string;
   value?: string | number | null;
   defaultValue?: string | number | null;
@@ -27,7 +26,7 @@ function searchable(text: string) {
   return asciiDigits(text).toLowerCase().replace(/ي/g, "ی").replace(/ك/g, "ک").trim();
 }
 
-// Only teachers and related courses use paginated, permission-scoped endpoints.
+// Teacher choices come from a paginated, permission-scoped endpoint.
 function useRemoteOptions(remote: string | undefined, query: string, page: number, retry: number) {
   const [results, setResults] = useState<Choice[]>([]);
   const [more, setMore] = useState(false);
@@ -58,7 +57,7 @@ function useRemoteOptions(remote: string | undefined, query: string, page: numbe
   return { results, more, status };
 }
 
-export default function SearchSelect({id, name, options = [], remote, exclude, initialLabel,
+export default function SearchSelect({id, name, options = [], remote, initialLabel,
   value, defaultValue, onChange, empty = "انتخاب کنید", required, disabled}: Props) {
   const [selection, setSelection] = useState(String(defaultValue ?? ""));
   const selected = value === undefined ? selection : String(value ?? "");
@@ -71,7 +70,7 @@ export default function SearchSelect({id, name, options = [], remote, exclude, i
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const api = useRemoteOptions(open ? remote : undefined, query, page, retry);
-  const items = remote ? api.results.filter(item => item.id !== exclude) : options;
+  const items = remote ? api.results : options;
   const current = items.find(item => String(item.id) === selected);
   const display = selected ? (current ? label(current) : chosenLabel ?? "") : "";
   const filter = searchable(query);

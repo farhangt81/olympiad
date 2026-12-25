@@ -59,7 +59,8 @@ class olympiadAdmin(admin.ModelAdmin):
     list_display_links = ("name",)
 
 @admin.register(Course)
-class olympiadAdmin(admin.ModelAdmin):
+class CourseAdmin(admin.ModelAdmin):
+    fields = ("name", "semester")
     list_display = ("name",)
     list_display_links = ("name",)
 

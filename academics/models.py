@@ -33,11 +33,12 @@ class Course(models.Model):
 
     def clean(self):
         super().clean()
-        if self.support_course_id and (
-            self.support_course_id == self.pk or self.support_course.semester != self.semester
+        if self.pk and self.support_course_id == self.pk:
+            raise ValidationError({"__all__": "کلاس نمی‌تواند با خودش مرتبط باشد."})
+        # Both staff editors expose the semester but not the existing link.
+        if (self.support_course_id and self.support_course.semester != self.semester) or (
+            self.pk and self.source_courses.exclude(semester=self.semester).exists()
         ):
-            raise ValidationError({"support_course": "کلاس رفع اشکال باید کلاس دیگری در همین دوره باشد."})
-        if self.pk and self.source_courses.exclude(semester=self.semester).exists():
             raise ValidationError({"semester": "دوره باید با کلاس‌های مرتبط یکسان باشد."})
 
     class Meta:
