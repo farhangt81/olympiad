@@ -66,6 +66,10 @@ Run `python manage.py migrate` before using the materials screen. Migration 0019
 
 The calendar supports a daily agenda, Saturday-first weeks, and Jalali months. Selecting a month cell opens that day's classes. Existing bookmarks using `week` or `jy` and `jm` work, and the classic calendar is available at `/notice/calendar/classic/`. The read-only `GET /api/v1/calendar/?from=2026-03-21&to=2026-03-28` endpoint takes an inclusive start and exclusive end in Tehran dates, up to 42 days. Each event includes its effective date and time, and the series ID and original date identify the occurrence across moves.
 
+### Excel reports in Django admin
+
+Open **جلسات** or **فایل‌های مهم**, set the search, filters and ordering, then choose **خروجی اکسل**. The workbook includes all matching pages. In **تقویم کلاس‌ها**, choose the day, Saturday–Friday week or Jalali month and the class and olympiad filters before downloading. The workbook shows effective occurrences, original dates and status. Cancelled classes have no join link. These read-only downloads require the corresponding staff view or change permission, independently of the React switches.
+
 ### Release assets and workflow rollback
 
 Build with the lockfile and collect the assets into a directory for this release. Run from the repository root with the Django environment configured.

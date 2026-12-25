@@ -1,9 +1,56 @@
-from django.contrib import admin
-from .models import Olympiad, Course, Session, ImportantFile
-from base_models.admin import UserTrackedAdminMixin
-from django import forms
-from .validation import format_jalali_date, parse_jalali_date
 from dal import autocomplete
+from django import forms
+from django.contrib import admin
+from django.contrib.admin.options import IncorrectLookupParameters
+from django.contrib.admin.views.main import ERROR_FLAG
+from django.core.exceptions import PermissionDenied
+from django.http import HttpResponseBadRequest
+from django.urls import path
+from django.utils.decorators import method_decorator
+from django.views.decorators.http import require_GET
+
+from base_models.admin import UserTrackedAdminMixin
+from olympiad.admin_excel import excel_response
+from .materials import missing_local_file
+from .models import Olympiad, Course, Session, ImportantFile
+from .validation import format_jalali_date, parse_jalali_date
+
+
+class MaterialExcelMixin:
+    change_list_template = "admin/academics/material_change_list.html"
+
+    def get_urls(self):
+        opts = self.model._meta
+        return [
+            path("export.xlsx", self.admin_site.admin_view(self.export_excel),
+                 name=f"{opts.app_label}_{opts.model_name}_export_excel"),
+        ] + super().get_urls()
+
+    @method_decorator(require_GET)
+    def export_excel(self, request):
+        if not self.has_view_or_change_permission(request):
+            raise PermissionDenied
+        try:
+            # A failed admin lookup normally redirects to an unfiltered ?e=1.
+            if ERROR_FLAG in request.GET or "\x00" in request.GET.get("q", ""):
+                raise IncorrectLookupParameters
+            listing = self.get_changelist_instance(request)
+            for spec in listing.filter_specs:
+                if (isinstance(spec, admin.SimpleListFilter) and spec.value() is not None
+                        and spec.value() not in dict(spec.lookup_choices)):
+                    raise IncorrectLookupParameters
+        except IncorrectLookupParameters:
+            return HttpResponseBadRequest("فیلترهای فهرست معتبر نیستند.")
+
+        # queryset preserves search, ordering and model visibility across all pages.
+        rows = (self.excel_row(request, obj) for obj in listing.queryset.iterator())
+        return excel_response(self.excel_filename, self.model._meta.verbose_name_plural, self.excel_headers, rows)
+
+    @staticmethod
+    def file_link(request, field):
+        if field and not missing_local_file(field):
+            return request.build_absolute_uri(field.url)
+        return None
 
 # Register your models here.
 @admin.register(Olympiad)
@@ -105,8 +152,25 @@ class PracticeFileFilter(admin.SimpleListFilter):
             return queryset.filter(practice__isnull=True) | queryset.filter(practice="")
 
 @admin.register(Session)
-class SessionAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
+class SessionAdmin(MaterialExcelMixin, UserTrackedAdminMixin, admin.ModelAdmin):
     form = SessionAdminForm
+    list_select_related = ("course", "olympiad", "teacher")
+    excel_filename = "sessions.xlsx"
+    excel_headers = (
+        "ترتیب جلسه", "عنوان جلسه", "کلاس", "دوره", "المپیاد", "استاد", "تاریخ جلسه (شمسی)",
+        "تاریخ جلسه (میلادی)", "وضعیت ویدیو", "مبحث جلسه", "موضوع جلسه", "لینک جزوه",
+        "جزوه وجود ندارد", "لینک تمرین", "تمرین وجود ندارد", "زمان ایجاد (شمسی)",
+    )
+
+    def excel_row(self, request, obj):
+        return (
+            obj.number_of_session, obj.title, obj.course.name, obj.course.semester,
+            obj.olympiad.name if obj.olympiad else None, obj.teacher.name, format_jalali_date(obj.date),
+            obj.date, obj.get_video_status_display(), obj.section, obj.topic, self.file_link(request, obj.lecture_note),
+            obj.lecture_note_not_exist, self.file_link(request, obj.practice), obj.practice_not_exist,
+            obj.shamsi_created_at(),
+        )
+
     list_display = ("number_of_session","title" ,"course", "olympiad", "teacher", "video_status", "section", "topic", "shamsi_date", "shamsi_created_at")
     sortable_by = ("number_of_session", "video_status", "shamsi_created_at", "shamsi_date")
     readonly_fields = ('created_by', 'updated_by', 'shamsi_created_at', 'shamsi_updated_at')
@@ -140,8 +204,18 @@ class ImportantFileAdminForm(forms.ModelForm):
     number_of_file = forms.IntegerField(label="شماره فایل", widget=forms.TextInput(attrs={"inputmode": "numeric"}))
 
 @admin.register(ImportantFile)
-class ImportantFileAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
+class ImportantFileAdmin(MaterialExcelMixin, UserTrackedAdminMixin, admin.ModelAdmin):
     form = ImportantFileAdminForm
+    list_select_related = ("course", "olympiad")
+    excel_filename = "important-files.xlsx"
+    excel_headers = ("شماره فایل", "عنوان فایل", "کلاس", "دوره", "المپیاد", "لینک فایل", "زمان ایجاد (شمسی)")
+
+    def excel_row(self, request, obj):
+        return (
+            obj.number_of_file, obj.title, obj.course.name, obj.course.semester,
+            obj.olympiad.name if obj.olympiad else None, self.file_link(request, obj.file), obj.shamsi_created_at(),
+        )
+
     list_display = ("number_of_file", "title", "course", "olympiad", "shamsi_created_at")
     sortable_by = ("number_of_file", "shamsi_created_at")
     readonly_fields = ('created_by', 'updated_by', 'shamsi_created_at', 'shamsi_updated_at')

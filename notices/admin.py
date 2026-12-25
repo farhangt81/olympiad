@@ -1,20 +1,24 @@
 from .calendar import calendar_events, occurs_on
+from .calendar_window import saturday
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
+from django.http import HttpResponseBadRequest, HttpResponseNotAllowed
 from .models import Notice, TeacherNotice, CourseNotice
 from django.urls import path, reverse
-from datetime import time
+from datetime import date, time, timedelta
 from django.template.response import TemplateResponse
 from django.utils import timezone
 from urllib.parse import urlencode
 from django import forms
 import jdatetime
-from datetime import timedelta
 from django.db import models, transaction
 from .colors import HEX_COLOR, calendar_colors, color_scope_taken, event_color, lock_color_palette
 from .models import CourseNoticeColor
 from django.utils.html import format_html
 from academics.models import Olympiad, Course
+from academics.validation import format_jalali_date
+from olympiad.admin_excel import excel_response
+from olympiad.digits import ascii_digits
 from .models import CourseNoticeException, CourseNoticeOverride, CourseNoticeMove
 from base_models.admin import UserTrackedAdminMixin
 from accounts.models import Teacher
@@ -29,6 +33,54 @@ PERSIAN_MONTHS = {
 
 def _minutes(t: time) -> int:
     return t.hour * 60 + t.minute
+
+
+def _calendar_period(params, today):
+    """Return the selected [start, end) and a bookmark fixed to this period."""
+    mode = (params.get("view") or "week").strip().lower()
+    if mode == "month":
+        if "jy" in params or "jm" in params:
+            first = jdatetime.date(int(params["jy"]), int(params["jm"]), 1)
+        else:
+            first = jdatetime.date.fromgregorian(date=today).replace(day=1)
+        following = (first + timedelta(days=32)).replace(day=1)
+        return first.togregorian(), following.togregorian(), {"view": mode, "jy": first.year, "jm": first.month}
+    if mode not in ("day", "week"):
+        raise ValueError
+    key = "date" if mode == "day" else "week"
+    anchor = date.fromisoformat(ascii_digits(params[key].strip())) if key in params else today
+    start = anchor if mode == "day" else saturday(anchor)
+    end = start + timedelta(days=1 if mode == "day" else 7)
+    return start, end, {"view": mode, key: start.isoformat()}
+
+
+def _calendar_export(queryset, start, end):
+    events = calendar_events(queryset, start, end, include_cancelled=True)
+    headers = ("تاریخ شمسی", "تاریخ میلادی", "شروع", "پایان", "کلاس", "دوره", "المپیاد", "استاد", "مبحث",
+               "تعداد زنگ", "وضعیت", "تاریخ اصلی شمسی", "تاریخ اصلی میلادی", "لینک کلاس", "شناسه سری")
+
+    def rows():
+        for day in sorted(events):
+            for item in events[day]:
+                if item.cancelled:
+                    status = "لغو شده"
+                elif item.is_moved:
+                    status = "جابه‌جا شده"
+                elif item.has_override:
+                    status = "ویرایش شده"
+                else:
+                    status = "برنامه‌ریزی شده"
+                yield (
+                    format_jalali_date(day), day, item.starts_at, item.ends_at,
+                    item.course.name if item.course else None, item.course.semester if item.course else None,
+                    item.olympiad.name if item.olympiad else None, item.teacher.name, item.topic,
+                    item.number_of_period, status, format_jalali_date(item.original_date), item.original_date,
+                    None if item.cancelled else item.course_link, item.series_id,
+                )
+
+    filename = f"calendar-{start}-{end - timedelta(days=1)}.xlsx"
+    return excel_response(filename, "تقویم کلاس‌ها", headers, rows())
+
 
 def layout_day_events(objs, day_start_min, day_end_min):
     """
@@ -241,6 +293,8 @@ class cousreNoticeAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
         urls = super().get_urls()
         return [
             path("calendar/", self.admin_site.admin_view(self.calendar_view), name="course_notice_calendar"),
+            path("calendar/export.xlsx", self.admin_site.admin_view(self.calendar_view),
+                 {"export": True}, name="course_notice_calendar_export"),
             path("occurrence/", self.admin_site.admin_view(self.occurrence_view), name="course_notice_occurrence"),
         ] + urls
 
@@ -668,17 +722,37 @@ class cousreNoticeAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
         # ---------------- GET render ----------------
         return render_page()
 
-    def calendar_view(self, request):
+    def calendar_view(self, request, *, export=False):
         if not self.has_view_or_change_permission(request):
             raise PermissionDenied
+        if export and request.method != "GET":
+            return HttpResponseNotAllowed(["GET"])
+        # Restrict exports to the exact period selected in the calendar, including
+        # when the page was opened before midnight and the download happens later.
+        today = timezone.localdate()
+        try:
+            start, end, period = _calendar_period(request.GET, today)
+            if not 2 <= jdatetime.date.fromgregorian(date=start).year <= 9000:
+                raise ValueError
+            filters = ("course", "olympiad")
+            keys = request.GET.keys()
+            if export and (period.keys() - keys or keys - period.keys() - set(filters)):
+                raise ValueError
+            if any(len(request.GET.getlist(key)) > 1 for key in (*period, *filters)):
+                raise ValueError
+            pk = forms.IntegerField(min_value=1, max_value=2**63 - 1)
+            base_params = {key: str(pk.clean(request.GET[key])) for key in filters if request.GET.get(key)}
+        except (ValueError, KeyError, OverflowError, forms.ValidationError):
+            return HttpResponseBadRequest("تاریخ یا فیلتر تقویم معتبر نیست.")
+        qs = self.get_queryset(request).filter(**{key + "_id": value for key, value in base_params.items()})
+        if export:
+            return _calendar_export(qs, start, end)
+
         start_hour = 0
         end_hour = 24
         day_start_min = start_hour * 60
         day_end_min = end_hour * 60
         total_minutes = day_end_min - day_start_min
-
-        from .models import CourseNoticeException, CourseNoticeOverride, CourseNoticeMove  # ✅ add Move
-        # make sure these exist
 
         # ---------------- Helpers ----------------
         DAY_LABELS = {
@@ -690,10 +764,6 @@ class cousreNoticeAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
             py = gdate.weekday()
             return {5: 1, 6: 2, 0: 3, 1: 4, 2: 5, 3: 6, 4: 7}[py]
 
-        def start_of_week_saturday(gdate):
-            dnum = model_day_num_from_date(gdate)
-            return gdate - timedelta(days=(dnum - 1))
-
         def shamsi_label_date(gdate):
             jdate = jdatetime.date.fromgregorian(date=gdate)
             month_fa = PERSIAN_MONTHS[jdate.month]
@@ -704,19 +774,7 @@ class cousreNoticeAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
             month_fa = PERSIAN_MONTHS[jdate.month]
             return f"{month_fa} {jdate.year}"
 
-        # ---------------- Querystring (view + filters) ----------------
-        view_mode = (request.GET.get("view") or "week").strip().lower()
-        if view_mode not in ("week", "day", "month"):
-            view_mode = "week"
-
-        selected_course = (request.GET.get("course") or "").strip()
-        selected_olympiad = (request.GET.get("olympiad") or "").strip()
-
-        base_params = {}
-        if selected_course:
-            base_params["course"] = selected_course
-        if selected_olympiad:
-            base_params["olympiad"] = selected_olympiad
+        view_mode = period["view"]
 
         def build_url(params: dict, keep_filters: bool = True):
             merged = {}
@@ -728,17 +786,7 @@ class cousreNoticeAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
         course_options = [c for c in Course.objects.all()]
         olympiad_options = [o for o in Olympiad.objects.all()]
 
-        # ---------------- Base queryset (filters applied) ----------------
-        qs = CourseNotice.objects.all()
-        if selected_course:
-            qs = qs.filter(course_id=selected_course)
-        if selected_olympiad:
-            qs = qs.filter(olympiad_id=selected_olympiad)
-
         colors = calendar_colors()
-
-        today = timezone.localdate()
-        today_gdate = today
 
         # ---------------- Common context (ALWAYS define urls) ----------------
         common = dict(
@@ -749,8 +797,10 @@ class cousreNoticeAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
             view_mode=view_mode,
             course_options=course_options,
             olympiad_options=olympiad_options,
-            selected_course=selected_course,
-            selected_olympiad=selected_olympiad,
+            selected_course=base_params.get("course", ""),
+            selected_olympiad=base_params.get("olympiad", ""),
+            base_qs=urlencode(base_params),
+            export_url=reverse("admin:course_notice_calendar_export", query=period | base_params),
 
             week_url=build_url({"view": "week"}, keep_filters=True),
             month_url=build_url({"view": "month"}, keep_filters=True),
@@ -766,31 +816,9 @@ class cousreNoticeAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
 
         # ======================= MONTH VIEW =======================
         if view_mode == "month":
-            jy = request.GET.get("jy")
-            jm = request.GET.get("jm")
-
-            if jy and jm:
-                try:
-                    jy = int(jy)
-                    jm = int(jm)
-                except Exception:
-                    j_today = jdatetime.date.fromgregorian(date=today)
-                    jy, jm = j_today.year, j_today.month
-            else:
-                j_today = jdatetime.date.fromgregorian(date=today)
-                jy, jm = j_today.year, j_today.month
-
-            j_month_start = jdatetime.date(jy, jm, 1)
-            if jm == 12:
-                j_month_end = jdatetime.date(jy + 1, 1, 1) - timedelta(days=1)
-            else:
-                j_month_end = jdatetime.date(jy, jm + 1, 1) - timedelta(days=1)
-
-            month_start = j_month_start.togregorian()
-            month_end = j_month_end.togregorian()
-
-            grid_start = start_of_week_saturday(month_start)
-            grid_end = start_of_week_saturday(month_end) + timedelta(days=7)
+            jy, jm = period["jy"], period["jm"]
+            grid_start = saturday(start)
+            grid_end = saturday(end - timedelta(days=1)) + timedelta(days=7)
 
             events_by_date = calendar_events(qs, grid_start, grid_end)
             grid_days = [grid_start + timedelta(days=i) for i in range((grid_end - grid_start).days)]
@@ -833,22 +861,21 @@ class cousreNoticeAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
 
             j_today = jdatetime.date.fromgregorian(date=today)
             this_jy, this_jm = j_today.year, j_today.month
-            month_start_day = jdatetime.date(jy, jm, 1).togregorian()
 
             ctx = dict(
                 common,
                 title="تقویم ماهانه",
                 weeks=weeks,
                 view_mode="month",
-                month_title_shamsi=shamsi_title_date(month_start),
+                month_title_shamsi=shamsi_title_date(start),
 
                 prev_month_url=build_url({"view": "month", "jy": prev_jy, "jm": prev_jm}, keep_filters=True),
                 this_month_url=build_url({"view": "month", "jy": this_jy, "jm": this_jm}, keep_filters=True),
                 next_month_url=build_url({"view": "month", "jy": next_jy, "jm": next_jm}, keep_filters=True),
                 clear_filters_url=build_url({"view": "month", "jy": jy, "jm": jm}, keep_filters=False),
 
-                week_url=build_url({"view": "week", "week": month_start_day.strftime("%Y-%m-%d")}, keep_filters=True),
-                day_url=build_url({"view": "day", "date": month_start_day.strftime("%Y-%m-%d")}, keep_filters=True),
+                week_url=build_url({"view": "week", "week": start.isoformat()}, keep_filters=True),
+                day_url=build_url({"view": "day", "date": start.isoformat()}, keep_filters=True),
                 month_url=build_url({"view": "month", "jy": jy, "jm": jm}, keep_filters=True),
 
                 jy=jy,
@@ -857,27 +884,7 @@ class cousreNoticeAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
             return TemplateResponse(request, "admin/course_notice_calendar_month.html", ctx)
 
         # ======================= WEEK / DAY VIEW =======================
-        date_param = (request.GET.get("date") or "").strip()
-        week_param = (request.GET.get("week") or "").strip()
-
-        if view_mode == "day":
-            if date_param:
-                try:
-                    ref_date = timezone.datetime.strptime(date_param, "%Y-%m-%d").date()
-                except Exception:
-                    ref_date = today
-            else:
-                ref_date = today
-        else:
-            if week_param:
-                try:
-                    ref_date = timezone.datetime.strptime(week_param, "%Y-%m-%d").date()
-                except Exception:
-                    ref_date = today
-            else:
-                ref_date = today
-
-        week_start = start_of_week_saturday(ref_date)
+        week_start = saturday(start)
         week_end = week_start + timedelta(days=7)
         week_end_display = week_start + timedelta(days=6)
 
@@ -941,7 +948,7 @@ class cousreNoticeAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
 
         hours = list(range(start_hour, end_hour + 1))
 
-        selected_date = ref_date
+        selected_date = start
         selected_day_num = model_day_num_from_date(selected_date)
 
         if view_mode == "day":
@@ -981,7 +988,7 @@ class cousreNoticeAdmin(UserTrackedAdminMixin, admin.ModelAdmin):
             week=week,
             hours=hours,
 
-            today_gdate=today_gdate,
+            today_gdate=today,
             days=[(i, DAY_LABELS[i]) for i in range(1, 8)],
 
             day_url=build_url({"view": "day", "date": week_start.strftime("%Y-%m-%d")}, keep_filters=True),
