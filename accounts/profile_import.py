@@ -16,7 +16,7 @@ from openpyxl.utils.exceptions import InvalidFileException
 from academics.models import Course, Olympiad
 from olympiad.digits import ascii_digits, digit_variants
 from .models import Profile
-from .record_identity import clean_identifier, matching_username
+from .record_identity import clean_identifier, insert_new_logins, matching_username, new_record_login
 
 
 HEADERS = ("نام", "نام خانوادگی", "کد ملی", "المپیاد", "دوره", "پایه", "رشته تحصیلی", "جنسیت",
@@ -196,12 +196,11 @@ def apply_rows(rows, errors, actor):
         subjects[subject.name].append(subject.pk)
 
     seen, created, updated = {}, [], []
+    pending = {}
     unchanged = 0
     for number, code, name, subject, attrs in rows:
         try:
             code = matching_username(code, users)
-            if code not in users:
-                raise ValidationError("حساب کاربری با این کد ملی ثبت نشده است.")
             semester = attrs["year"]
             matches = courses.get((name, semester)) or courses.get((name.split(" المپیاد", 1)[0].strip(), semester))
             course_id = single_match(matches, "کلاس در این سال")
@@ -209,13 +208,19 @@ def apply_rows(rows, errors, actor):
             if subject:
                 short = subject.replace("طلاگیری ", "").replace("المپیاد ", "").strip()
                 subject_id = single_match(subjects.get(subject) or subjects.get(short), "المپیاد")
-            key = (users[code].pk, course_id, subject_id)
+            # Use the resolved login name until new students have primary keys.
+            key = (code, course_id, subject_id)
             if key in seen:
                 raise ValidationError(f"این عضویت در ردیف {seen[key]} نیز آمده است.")
             seen[key] = number
-            existing = profiles.get(key)
+            user = users.get(code)
+            existing = profiles.get((user.pk, course_id, subject_id)) if user else None
             if not existing:
-                created.append(Profile(user_id=key[0], course_id=course_id, olympiad_id=subject_id,
+                if user is None:
+                    if code not in pending:
+                        pending[code] = new_record_login(Profile, code)
+                    user = pending[code]
+                created.append(Profile(user=user, course_id=course_id, olympiad_id=subject_id,
                                        national_code=code, **attrs))
                 continue
             profile = single_match(existing, "پروندهٔ دانش‌پژوه")
@@ -233,6 +238,8 @@ def apply_rows(rows, errors, actor):
     if errors:
         raise ImportProblem("هیچ تغییری ثبت نشد. ردیف‌های زیر را بررسی کنید.", sorted(errors, key=lambda e: e["row"]))
 
+    # Validate the entire workbook before hashing passwords or writing accounts.
+    insert_new_logins([pending[code] for code in sorted(pending)])
     Profile.objects.bulk_create(created)
     for profile, fields in updated:
         profile.save(update_fields=fields)

@@ -58,7 +58,9 @@ function RecordForm({config, choices, row, close}: {
   }
   return <form className="staff-card record-form" onSubmit={submit}>
     <h2>{row ? "ویرایش پرونده" : "افزودن پرونده"}</h2>
-    {!row && <p>برای اتصال پرونده به حساب موجود، {labels[identity]} را مطابق نام کاربری وارد کنید.</p>}
+    {!row && (config.teacher
+      ? <p>شماره موبایل ۱۱ رقمی استاد را وارد کنید. اگر با این شماره حسابی وجود نداشته باشد، سامانه هنگام ذخیرهٔ پرونده به‌طور خودکار حساب می‌سازد. رمز عبور حساب‌های موجود تغییر نمی‌کند.</p>
+      : <p>کد ملی ۱۰ رقمی دانش‌پژوه را وارد کنید. اگر با این کد ملی حسابی وجود نداشته باشد، سامانه هنگام ذخیرهٔ پرونده به‌طور خودکار حساب می‌سازد. رمز عبور حساب‌های موجود تغییر نمی‌کند.</p>)}
     {(config.teacher ? teacherGroups : studentGroups).map(([group, fields]) => <fieldset disabled={busy} key={group}>
       <legend>{group}</legend><div className="record-fields">{fields.map(key => <div key={key}>
         <label htmlFor={"record-" + key}>{labels[key]}</label>

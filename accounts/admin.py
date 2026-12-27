@@ -1,6 +1,6 @@
 from django.contrib import admin, messages
 from .models import Profile, Teacher
-from .record_identity import clean_identifier, resolve_membership
+from .record_identity import IDENTIFIER_LENGTHS, LoginConflict, clean_identifier, resolve_membership, save_record_login
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -39,7 +39,7 @@ class LinkedRecordForm(forms.ModelForm):
         identifier = data[self.identifier_field]
         if not self.instance.pk:
             try:
-                identifier = clean_identifier(identifier, self.identifier_length)
+                identifier = clean_identifier(identifier, IDENTIFIER_LENGTHS[self._meta.model])
             except ValidationError as exc:
                 self.add_error(self.identifier_field, exc)
                 return data
@@ -51,10 +51,32 @@ class LinkedRecordForm(forms.ModelForm):
         return data
 
 
+class LinkedRecordAdmin(admin.ModelAdmin):
+    def save_model(self, request, obj, form, change):
+        # Django admin wraps the entire change form, including its log, in a transaction.
+        if not change:
+            save_record_login(obj.user)
+        super().save_model(request, obj, form, change)
+
+    def add_view(self, request, form_url="", extra_context=None):
+        try:
+            return super().add_view(request, form_url, extra_context)
+        except LoginConflict:
+            messages.error(request, LoginConflict.message)
+            return redirect(request.path)
+
+
 class profileAdminForm(LinkedRecordForm):
     identifier_field = "national_code"
-    identifier_length = 10
     membership_fields = ("course", "olympiad")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.instance.pk and "national_code" in self.fields:
+            self.fields["national_code"].help_text = (
+                "کد ملی ۱۰ رقمی دانش‌پژوه را وارد کنید. اگر حسابی وجود نداشته باشد، هنگام ذخیرهٔ پرونده "
+                "حساب ساخته می‌شود. رمز عبور حساب‌های موجود تغییر نمی‌کند."
+            )
 
     class Meta:
         model = Profile
@@ -62,7 +84,7 @@ class profileAdminForm(LinkedRecordForm):
 
 
 @admin.register(Profile)
-class profileAdmin(admin.ModelAdmin):
+class profileAdmin(LinkedRecordAdmin):
     form = profileAdminForm
     list_display = ("first_name", "last_name", "course", "olympiad", "year", "gender", "national_code", "mobile_number", "parent_mobile_number", "grade", "education", "province", "city", "school_type", "school", "gmail")
     list_filter = ("course", "olympiad", "gender", "grade")
@@ -103,7 +125,6 @@ class profileAdmin(admin.ModelAdmin):
 
 class teacherAdminForm(LinkedRecordForm):
     identifier_field = "mobile_number"
-    identifier_length = 11
     membership_fields = ("olympiad",)
     mobile_number = forms.CharField(label="شماره موبایل", required=True)
 
@@ -115,10 +136,15 @@ class teacherAdminForm(LinkedRecordForm):
         super().__init__(*args, **kwargs)
         if self.instance.pk:
             self.initial["mobile_number"] = self.instance.user.username
+        elif "mobile_number" in self.fields:
+            self.fields["mobile_number"].help_text = (
+                "شماره موبایل ۱۱ رقمی استاد را وارد کنید. اگر با این شماره حسابی وجود نداشته باشد، "
+                "هنگام ذخیرهٔ پرونده حساب ساخته می‌شود. رمز عبور حساب‌های موجود تغییر نمی‌کند."
+            )
 
 
 @admin.register(Teacher)
-class teacherAdmin(admin.ModelAdmin):
+class teacherAdmin(LinkedRecordAdmin):
     form = teacherAdminForm
     list_display = ("name", "olympiad", )
     list_filter = ("olympiad", )
