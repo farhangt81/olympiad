@@ -1,9 +1,13 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
 
 from academics.models import Course, Olympiad
 from accounts.models import Profile, Teacher
+from olympiad.test_portal_release import sample_build
 from .models import Notice, TeacherNotice
 
 
@@ -38,6 +42,38 @@ class NoticeFeedTests(TestCase):
         self.assertNotContains(classic, "excluded-notice")
         self.assertContains(classic, "visible-", count=5)
 
+    def test_staff_without_enrollments_see_only_broadcasts_and_their_own_notices(self):
+        staff = User.objects.create_user("0000000002", is_staff=True)
+        admin = User.objects.create_user("0000000003", is_staff=True, is_superuser=True)
+        public = Notice.objects.create(text="broadcast", show_to_all=True)
+        personal = {
+            user.pk: Notice.objects.create(text="personal", show_to_all=False, user_national_code=user.username)
+            for user in (staff, admin, self.user)
+        }
+        for target in ({"course": self.course}, {"olympiad": self.subject},
+                       {"course": self.course, "olympiad": self.subject}, {}):
+            Notice.objects.create(text="unrelated", show_to_all=False, **target)
+
+        static = Path(self.enterContext(TemporaryDirectory()))
+        sample_build(static / "portal")
+        for account in (staff, admin):
+            with self.subTest(superuser=account.is_superuser):
+                self.client.force_login(account)
+                expected = [personal[account.pk].pk, public.pk]
+                with self.settings(REACT_PORTAL_ENABLED=False):
+                    for route in ("notice", "classic_notice"):
+                        page = self.client.get(reverse(route))
+                        self.assertEqual(page.status_code, 200)
+                        self.assertEqual([item.pk for item in page.context["notices"]], expected)
+                with self.settings(REACT_PORTAL_ENABLED=True, REACT_STUDENT_NOTICES_ENABLED=True,
+                                   DEBUG=False, STATIC_ROOT=static):
+                    self.assertContains(self.client.get(reverse("notice")), 'data-screen="notices"')
+                    feed = self.client.get(reverse("notice_api"))
+                    self.assertEqual(feed.status_code, 200)
+                    self.assertEqual([item["id"] for item in feed.json()["results"]], expected)
+                for route in ("teacher_notice", "classic_teacher_notice", "teacher_notice_api"):
+                    self.assertEqual(self.client.get(reverse(route)).status_code, 403)
+
     def test_teacher_memberships_and_role_boundaries(self):
         more = Olympiad.objects.create(name="دیگر")
         Teacher.objects.create(user=self.teacher, name="مدرس", olympiad=more)
@@ -47,7 +83,8 @@ class NoticeFeedTests(TestCase):
         TeacherNotice.objects.create(show_to_all=False, text="private", user_mobile_number="other")
         self.client.force_login(self.teacher)
         self.assertEqual(self.client.get(reverse("teacher_notice_api")).json()["count"], 4)
-        self.assertEqual(self.client.get(reverse("notice_api")).status_code, 403)
+        for name in ["notice_api", "notice", "classic_notice"]:
+            self.assertEqual(self.client.get(reverse(name)).status_code, 403)
         self.client.force_login(self.user)
         for name in ["teacher_notice_api", "teacher_notice", "classic_teacher_notice"]:
             self.assertEqual(self.client.get(reverse(name)).status_code, 403)

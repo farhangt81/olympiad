@@ -36,6 +36,8 @@ Open `/account/login/` for sign-in and `/` for the workspace. Django serves the 
 | Teacher notices | `/notice/teacher_list/` | `/api/v1/teacher/notices/` |
 | Course materials | `/academic/sessions/` | `/api/v1/materials/` |
 
+On the classic site, staff opening `/` reach `/notice/list/`. A teacher record still takes priority and opens the teacher feed. The React workspace links to the notice feed and Django admin separately. Staff without student enrollments see broadcasts and notices addressed to their own username in the student feed.
+
 Both feeds return 20 notices per page, newest first. Use `?page=2` for the next page. Course and olympiad targets on the same student notice must match a single enrollment. When a non-broadcast notice specifies an individual, only that recipient can see it, even if a group is also selected. Each screen also has a Django fallback at its page URL followed by `classic/`.
 
 Staff can manage courses at `/staff/courses/` and olympiads at `/staff/olympiads/`. The matching API collections are `/api/v1/staff/courses/` and `/api/v1/staff/olympiads/`. Lists support `search` and `page`, and the course list also accepts `semester`. Django checks the model permission for each action and records changes in admin history. A course used as a support course must be unlinked before deletion. Disabling the React portal routes staff to the corresponding Django admin screens.

@@ -12,7 +12,7 @@ def require_feed_role(user, teacher):
     if teacher:
         if not user.teacher.exists():
             raise PermissionDenied
-    elif (user.is_staff or user.teacher.exists()) and not user.profile.exists():
+    elif not user.is_staff and user.teacher.exists() and not user.profile.exists():
         raise PermissionDenied
 
 

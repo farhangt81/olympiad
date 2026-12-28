@@ -99,10 +99,11 @@ async function checkStaffCalendarViews(page) {
 async function checkWorkspace(page, role, enabled, master) {
   const destinations = {
     dual: ["/notice/teacher_list/", "/notice/list/", "/notice/calendar/", "/academic/sessions/"],
-    staff: [...pages.filter(([, r]) => r === "staff").map(([, , path]) => path.split("?")[0]), "/admin/"],
+    staff: ["/notice/list/", ...pages.filter(([, r]) => r === "staff").map(([, , path]) => path.split("?")[0]), "/admin/"],
   };
   if (!master) {
-    await open(page, "/", role === "staff" ? "/admin/" : "/notice/teacher_list/");
+    await open(page, "/", role === "staff" ? "/notice/list/" : "/notice/teacher_list/");
+    if (role === "staff") await page.getByText("Notice row 20", { exact: true }).waitFor();
     return;
   }
   await open(page, "/");
@@ -110,6 +111,11 @@ async function checkWorkspace(page, role, enabled, master) {
   const links = page.getByRole("navigation", { name: "بخش‌های سامانه" }).getByRole("link");
   await links.first().waitFor();
   assert.deepEqual((await links.evaluateAll(items => items.map(item => item.pathname))).sort(), destinations[role].sort());
+  if (role === "staff") {
+    await page.locator('nav a[href="/notice/list/"]').click();
+    await page.getByText("Notice row 20", { exact: true }).waitFor();
+    assert.equal(await page.getByText("Other recipient").count(), 0);
+  }
 }
 
 export async function checkStage({ tabs, width, failures }, password, disabled, master) {

@@ -60,6 +60,20 @@ class PortalBaselineTests(TestCase):
         response = self.client.get(reverse("student_calendar"), {"view": "day", "date": "2026-12-12"})
         self.assertContains(response, "Weekly seminar")
 
+    def test_staff_can_open_home_after_admin_login(self):
+        self.staff.set_password("fixture-password")
+        self.staff.save(update_fields=["password"])
+        login = self.client.post(reverse("admin:login"), {
+            "username": self.staff.username, "password": "fixture-password", "next": reverse("admin:index"),
+        })
+        self.assertRedirects(login, reverse("admin:index"))
+        Notice.objects.create(text="Public announcement", show_to_all=True)
+        response = self.client.get(reverse("home"), follow=True)
+        self.assertEqual(response.redirect_chain, [(reverse("notice"), 302)])
+        self.assertContains(response, "Public announcement")
+        self.assertNotContains(response, "Student course announcement")
+        self.assertContains(response, f'href="{reverse("admin:index")}"')
+
     def test_staff_can_view_courses_with_view_permission(self):
         self.client.force_login(self.staff)
         self.assertContains(self.client.get(reverse("admin:academics_course_changelist")), "کمپ طلاگیری")

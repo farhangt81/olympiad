@@ -19,6 +19,8 @@ def workspace_navigation(user):
             ("student_calendar", "برنامهٔ کلاسی"),
             ("sessions", "جلسات و منابع آموزشی"),
         ])
+    elif user.is_staff:
+        links.append(("notice", "اطلاعیه‌ها"))
     if user.is_staff:
         if settings.REACT_PORTAL_ENABLED:
             for model, route, label in [(Course, "staff_courses", "مدیریت کلاس‌ها"),

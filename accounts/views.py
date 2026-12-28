@@ -28,8 +28,6 @@ def classic_landing(request):
 def _feed_landing(user, classic=False):
     if user.teacher.exists():
         return redirect("classic_teacher_notice" if classic else "teacher_notice")
-    if user.is_staff and not user.profile.exists():
-        return redirect("admin:index")
     return redirect("classic_notice" if classic else "notice")
 
 
