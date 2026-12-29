@@ -1,0 +1,97 @@
+{
+  "info": {
+    "name": "Talayiha Education API v1",
+    "description": "Set base_url to the approved HTTPS origin without a trailing slash and education_token to the raw bearer token in a private local Postman environment. Keep the token out of shared values and exports. The calendar defaults to seven days before today through 28 days after today, excluding the end date, in Asia/Tehran. Override calendar_from and calendar_to in the same environment using YYYY-MM-DD. Each request fetches the first page.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "", "type": "string" },
+    { "key": "education_token", "value": "", "type": "string" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{education_token}}", "type": "string" }]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const origin = pm.environment.get('base_url') || '';",
+          "if (!/^https:\\/\\/[a-zA-Z0-9.-]+(:\\d+)?$/.test(origin) || pm.variables.get('base_url') !== origin || !pm.environment.get('education_token')) {",
+          "  console.error('Set base_url to an HTTPS origin and education_token in your private environment.');",
+          "  pm.execution.skipRequest();",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+          "pm.test('Paginated JSON response', () => {",
+          "  pm.response.to.be.json;",
+          "  const page = pm.response.json();",
+          "  pm.expect(page).to.include.all.keys('count', 'next', 'previous', 'results');",
+          "  pm.expect(page.results).to.be.an('array');",
+          "  pm.expect(page.count).to.be.a('number').and.at.least(page.results.length);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Courses",
+      "request": { "method": "GET", "url": "{{base_url}}/api/integrations/v1/courses/" }
+    },
+    {
+      "name": "Olympiads",
+      "request": { "method": "GET", "url": "{{base_url}}/api/integrations/v1/olympiads/" }
+    },
+    {
+      "name": "Teachers",
+      "request": { "method": "GET", "url": "{{base_url}}/api/integrations/v1/teachers/" }
+    },
+    {
+      "name": "Students",
+      "request": { "method": "GET", "url": "{{base_url}}/api/integrations/v1/students/" }
+    },
+    {
+      "name": "Enrollments",
+      "request": { "method": "GET", "url": "{{base_url}}/api/integrations/v1/enrollments/" }
+    },
+    {
+      "name": "Calendar",
+      "event": [{
+        "listen": "prerequest",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tehran', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date());",
+            "const part = name => Number(parts.find(p => p.type === name).value);",
+            "const day = delta => new Date(Date.UTC(part('year'), part('month') - 1, part('day') + delta)).toISOString().slice(0, 10);",
+            "pm.variables.set('calendar_from', pm.environment.get('calendar_from') || day(-7));",
+            "pm.variables.set('calendar_to', pm.environment.get('calendar_to') || day(28));"
+          ]
+        }
+      }],
+      "request": { "method": "GET", "url": "{{base_url}}/api/integrations/v1/calendar/?from={{calendar_from}}&to={{calendar_to}}" }
+    },
+    {
+      "name": "Sessions",
+      "request": { "method": "GET", "url": "{{base_url}}/api/integrations/v1/sessions/" }
+    },
+    {
+      "name": "Materials",
+      "request": { "method": "GET", "url": "{{base_url}}/api/integrations/v1/materials/" }
+    },
+    {
+      "name": "Important files",
+      "request": { "method": "GET", "url": "{{base_url}}/api/integrations/v1/important-files/" }
+    }
+  ]
+}

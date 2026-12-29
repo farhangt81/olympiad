@@ -1,0 +1,75 @@
+name: olympiad-education-test
+
+x-sandbox: &sandbox
+  image: olympiad-education-test:${EDUCATION_RELEASE:?Set the integration revision}
+  networks: [sandbox]
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  depends_on:
+    sandbox-db:
+      condition: service_healthy
+
+services:
+  sandbox-db:
+    image: postgres:17
+    env_file: [db.env]
+    restart: unless-stopped
+    networks: [sandbox]
+    volumes:
+      - synthetic-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres", "-d", "education_sandbox"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  initialize:
+    <<: *sandbox
+    profiles: [setup]
+    env_file: [db.env, setup.env]
+    environment:
+      DJANGO_SETTINGS_MODULE: olympiad.postgres_settings
+      POSTGRES_HOST: sandbox-db
+      POSTGRES_USER: postgres
+      EDUCATION_SANDBOX_SEED: synthetic-only
+    command: ["python", "manage.py", "shell", "--no-imports"]
+
+  api:
+    <<: *sandbox
+    build:
+      context: ./image
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:?Set the parent release image}
+    env_file: [web.env]
+    restart: unless-stopped
+    user: "10001:${NGINX_GID:?Set the host Nginx group ID}"
+    volumes:
+      - type: bind
+        source: /var/lib/olympiad-education-test
+        target: /run/education
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import http.client, os, socket, sys
+          conn = http.client.HTTPConnection("localhost", timeout=3)
+          conn.sock = socket.socket(socket.AF_UNIX)
+          conn.sock.settimeout(3)
+          conn.sock.connect("/run/education/api.sock")
+          conn.request("GET", "/health/", headers={"Host": os.environ["SITE_HOST"], "X-Forwarded-Proto": "https"})
+          sys.exit(conn.getresponse().status != 200)
+      interval: 10s
+      timeout: 4s
+      retries: 6
+
+networks:
+  sandbox:
+    internal: true
+volumes:
+  synthetic-data:

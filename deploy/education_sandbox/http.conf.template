@@ -1,0 +1,10 @@
+server {
+    listen 80;
+    server_name __HOST__;
+    access_log off;
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/olympiad-api-test-acme;
+        try_files $uri =404;
+    }
+    location / { return 404; }
+}

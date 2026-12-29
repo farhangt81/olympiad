@@ -4,6 +4,10 @@ The education server polls these collections over HTTPS and answers bot requests
 Use the [OpenAPI 3.0 contract](education-api.openapi.yaml) to generate a client or inspect the response types.
 The API reads the existing Django records. It adds no tables, fields or migrations.
 
+The [Postman collection](education-api.postman_collection.json) expects a private environment with
+`base_url` (HTTPS origin without a trailing slash) and `education_token` (raw token).
+For a synthetic test deployment, see the [sandbox operator notes](../deploy/education_sandbox/README.md).
+
 ## Operator setup
 
 The API is off by default. Configure a separate credential pair for each environment. Use a disposable
