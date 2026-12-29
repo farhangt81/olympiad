@@ -43,7 +43,9 @@ try:
     ],check=True)
     db = ["-U","postgres","-d","olympiad"]
     sql = cmd + ["psql","-X","-qAt","-v","ON_ERROR_STOP=1"] + db
-    subprocess.run(sql+["-c","CREATE ROLE olympiad_app NOLOGIN"],check=True)
+    # A database dump references cluster roles in ownership and grants.
+    subprocess.run(sql + ["-c", "CREATE ROLE olympiad_app NOLOGIN",
+                          "-c", "CREATE ROLE olympiad_education_reader NOLOGIN"], check=True)
     restore = subprocess.run(cmd + ["pg_restore","--exit-on-error","--single-transaction"]+db,
                              input=plain, stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     if restore.returncode:

@@ -42,3 +42,9 @@ bash deploy/verify-mac-restore.sh olympiad-YYYYMMDDTHHMMSSZ.dump.cms
 Use the actual filename. The verifier decrypts into memory, restores into temporary storage with networking disabled and reports a digest covering all rows and sequence states. It removes the test container on exit. Compare with the digest of `deploy/postgres-fingerprint.sql` at the same frozen point in time. After the final import and before opening writes, run the service, sync and verify another restore. Check user logins and downloads separately.
 
 The archive covers one database. Retain the release, role initialization SQL, private deployment configuration and a separate copy of the Parspack file contents. Never restore an untrusted archive into production.
+
+## Education API grants during recovery
+
+Keep object ownership and access control lists (ACLs) in the dump and restore. PostgreSQL stores role definitions at the cluster level, so a fresh cluster needs the roles named in the archive before restoration. The Mac verifier creates `olympiad_app` and `olympiad_education_reader` as `NOLOGIN` roles in its disposable container. This lets it restore both older archives and archives with reader grants without using live credentials.
+
+For a real recovery, provision the application and reader roles separately and verify their database access before restarting the services. The same-cluster check in `deploy/check-postgres-restore.sh` uses existing roles and revokes `PUBLIC` connection access only on the newly created scratch database before restoring any data. Its owner `olympiad_app` retains access for the migration check. Backup scheduling, encryption and retention stay unchanged.

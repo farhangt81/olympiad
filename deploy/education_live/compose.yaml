@@ -1,0 +1,52 @@
+name: olympiad-education-live
+services:
+  api:
+    image: olympiad-education-live:${EDUCATION_RELEASE:?Set the integration revision}
+    build:
+      context: ./image
+      dockerfile: deploy/education_live/Dockerfile
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:?Set the live classic image}
+    env_file:
+      - path: ./private.env
+        format: raw
+    environment:
+      SITE_HOST: talayiha.school
+      POSTGRES_HOST: olympiad-pg-live-db-1
+      POSTGRES_DB: olympiad
+      POSTGRES_USER: olympiad_education_reader
+    networks: [database]
+    user: "10001:${NGINX_GID:?Set the host Nginx group ID}"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    volumes:
+      - type: bind
+        source: /var/lib/olympiad-education-live
+        target: /run/education
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import http.client, socket, sys
+          conn = http.client.HTTPConnection("localhost", timeout=3)
+          conn.sock = socket.socket(socket.AF_UNIX)
+          conn.sock.settimeout(3)
+          conn.sock.connect("/run/education/api.sock")
+          conn.request("GET", "/health/", headers={"Host": "talayiha.school", "X-Forwarded-Proto": "https"})
+          sys.exit(conn.getresponse().status != 200)
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 8s
+
+networks:
+  database:
+    external: true
+    name: olympiad-pg-live_database

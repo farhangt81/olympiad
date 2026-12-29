@@ -43,6 +43,10 @@ fingerprint olympiad > "$report_dir/source"
 (set -o noclobber; db pg_dump -U postgres -d olympiad -Fc > "$archive")
 db createdb -U postgres --template=template0 --owner=olympiad_app "$restore_database"
 restore_created=true
+# Keep the live reader out of this copy even when the archive restores its table grants.
+db psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres -v scratch="$restore_database" <<'SQL'
+REVOKE CONNECT ON DATABASE :"scratch" FROM PUBLIC;
+SQL
 db pg_restore -U postgres -d "$restore_database" --exit-on-error --single-transaction < "$archive"
 fingerprint "$restore_database" > "$report_dir/restored"
 if ! cmp -s "$report_dir/source" "$report_dir/restored"; then
