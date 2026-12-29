@@ -25,6 +25,7 @@ from .health import readiness
 
 urlpatterns = [
     path('health/', readiness, name='readiness'),
+    path('api/integrations/v1/', include('integrations.urls')),
     path('', include('academics.staff_urls')),
     path('', include('accounts.staff_urls')),
     path('', include('notices.staff_urls')),

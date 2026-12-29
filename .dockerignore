@@ -12,6 +12,8 @@
 !accounts/**
 !base_models/
 !base_models/**
+!integrations/
+!integrations/**
 !notices/
 !notices/**
 !olympiad/

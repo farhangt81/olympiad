@@ -31,6 +31,10 @@ CORS_ALLOWED_ORIGINS = config("CORS_ALLOWED_ORIGINS", cast=Csv(), default="")
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = config("DJANGO_SECRET_KEY")
 
+# Both values must be provisioned separately before the education feed opens.
+EDUCATION_API_TOKEN_SHA256 = config("EDUCATION_API_TOKEN_SHA256", default="")
+EDUCATION_API_ID_KEY = config("EDUCATION_API_ID_KEY", default="")
+
 
 # Application definition
 
@@ -45,6 +49,7 @@ INSTALLED_APPS = [
     'accounts',
     'notices',
     'academics',
+    'integrations',
     'dal',
     'rest_framework',
     'dal_select2'

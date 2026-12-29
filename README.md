@@ -18,6 +18,12 @@ python manage.py runserver
 
 Open the login page at `http://127.0.0.1:8000/account/login/`. The example settings use a separate development database in `.local/`. To create a local administrator, run `python manage.py createsuperuser`.
 
+## Education integration
+
+The nine read-only JSON collections under `/api/integrations/v1/` use a separate service token.
+Access is disabled by default and independent of the classic and React workflow switches.
+See the [integration guide](docs/education-api.md) and [OpenAPI contract](docs/education-api.openapi.yaml).
+
 ## React portal
 
 Use Node 22.12 or newer. From the repository root, build the TypeScript frontend before starting or restarting Django.

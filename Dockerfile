@@ -16,6 +16,7 @@ COPY manage.py .
 COPY academics/ academics/
 COPY accounts/ accounts/
 COPY base_models/ base_models/
+COPY integrations/ integrations/
 COPY notices/ notices/
 COPY olympiad/ olympiad/
 COPY templates/ templates/
