@@ -5,6 +5,8 @@
 .env
 .env.*
 !.env.example
+private.env
+*.token
 __pycache__/
 *.pyc
 .DS_Store

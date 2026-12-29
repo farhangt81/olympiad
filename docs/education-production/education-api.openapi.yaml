@@ -1,0 +1,544 @@
+openapi: 3.0.3
+info:
+  title: Talayiha Education API
+  version: 1.0.0
+  description: |
+    Use HTTPS and a dedicated bearer token. All dates use the Gregorian calendar.
+    Supply each query parameter at most once. Unknown parameters are rejected.
+    Treat string IDs as opaque. Collect all pages before reconciling records.
+    Timestamp filters cannot report removals. Periodically refresh complete lists
+    and calendar windows to detect deleted records or moves outside a window.
+    The server below is production. All example responses are fictional.
+    All nine endpoints share 60 authenticated requests per minute. Each source IP
+    can make 60 GETs per minute, including failed authentication, with 14 extra
+    requests allowed in a burst. Space requests at least 1.1 seconds apart.
+servers:
+  - url: https://talayiha.school
+    description: Production
+security:
+  - bearerAuth: []
+paths:
+  /api/integrations/v1/courses/:
+    get:
+      operationId: listCourses
+      summary: Courses and semester-specific support links
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of results
+          content:
+            application/json:
+              example:
+                count: 1
+                next: null
+                previous: null
+                results:
+                  - id: 101
+                    name: "Example course"
+                    semester: 1405
+                    support_course_id: null
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    required: [results]
+                    properties:
+                      results: {type: array, items: {$ref: '#/components/schemas/Course'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '405': {$ref: '#/components/responses/MethodNotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /api/integrations/v1/olympiads/:
+    get:
+      operationId: listOlympiads
+      summary: Olympiad subjects
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of results
+          content:
+            application/json:
+              example:
+                count: 1
+                next: null
+                previous: null
+                results:
+                  - id: 7
+                    name: "Example subject"
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    required: [results]
+                    properties:
+                      results: {type: array, items: {$ref: '#/components/schemas/Olympiad'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '405': {$ref: '#/components/responses/MethodNotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /api/integrations/v1/teachers/:
+    get:
+      operationId: listTeachers
+      summary: Teacher accounts and recorded assignments, including historical and substitute assignments
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of results
+          content:
+            application/json:
+              example:
+                count: 1
+                next: null
+                previous: null
+                results:
+                  - id: "teacher_example"
+                    name: "Example teacher"
+                    is_active: true
+                    olympiad_ids: [7]
+                    course_ids: [101]
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    required: [results]
+                    properties:
+                      results: {type: array, items: {$ref: '#/components/schemas/Teacher'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '405': {$ref: '#/components/responses/MethodNotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /api/integrations/v1/students/:
+    get:
+      operationId: listStudents
+      summary: Pseudonymous student accounts with at least one enrollment
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of results
+          content:
+            application/json:
+              example:
+                count: 1
+                next: null
+                previous: null
+                results:
+                  - id: "student_example"
+                    is_active: true
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    required: [results]
+                    properties:
+                      results: {type: array, items: {$ref: '#/components/schemas/Student'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '405': {$ref: '#/components/responses/MethodNotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /api/integrations/v1/enrollments/:
+    get:
+      operationId: listEnrollments
+      summary: Distinct memberships and access scopes for each student
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/OlympiadId'
+      responses:
+        '200':
+          description: A page of results
+          content:
+            application/json:
+              example:
+                count: 1
+                next: null
+                previous: null
+                results:
+                  - id: "enrollment_example"
+                    student_id: "student_example"
+                    course_id: 101
+                    olympiad_id: 7
+                    is_active: true
+                    calendar_scopes: [{"course_id": 101, "olympiad_id": 7}]
+                    material_scopes: [{"course_id": 101, "olympiad_id": null}, {"course_id": 101, "olympiad_id": 7}]
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    required: [results]
+                    properties:
+                      results: {type: array, items: {$ref: '#/components/schemas/Enrollment'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '405': {$ref: '#/components/responses/MethodNotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /api/integrations/v1/calendar/:
+    get:
+      operationId: listCalendar
+      summary: Class occurrences by effective date, including cancellations and moves
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/OlympiadId'
+        - $ref: '#/components/parameters/CalendarFrom'
+        - $ref: '#/components/parameters/CalendarTo'
+      responses:
+        '200':
+          description: A page of results
+          content:
+            application/json:
+              example:
+                count: 1
+                next: null
+                previous: null
+                results:
+                  - id: "203:2027-01-04"
+                    series_id: 203
+                    original_date: "2027-01-04"
+                    date: "2027-01-05"
+                    starts_at: "2027-01-05T10:00:00+03:30"
+                    ends_at: "2027-01-05T12:00:00+03:30"
+                    course_id: 101
+                    olympiad_id: 7
+                    teacher_id: "teacher_example"
+                    topic: "Example class"
+                    periods: 2
+                    schedule_status: "moved"
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    required: [results]
+                    properties:
+                      results: {type: array, items: {$ref: '#/components/schemas/Occurrence'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '405': {$ref: '#/components/responses/MethodNotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /api/integrations/v1/sessions/:
+    get:
+      operationId: listSessions
+      summary: Numbered lesson records independent of calendar occurrences
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/OlympiadId'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/UpdatedSince'
+      responses:
+        '200':
+          description: A page of results
+          content:
+            application/json:
+              example:
+                count: 1
+                next: null
+                previous: null
+                results:
+                  - id: 303
+                    course_id: 101
+                    olympiad_id: 7
+                    teacher_id: "teacher_example"
+                    number: 1
+                    title: "Example lesson"
+                    section: "Algebra"
+                    topic: "Sequences"
+                    date: "2027-01-05"
+                    updated_at: "2027-01-05T13:00:00+03:30"
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    required: [results]
+                    properties:
+                      results: {type: array, items: {$ref: '#/components/schemas/Session'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '405': {$ref: '#/components/responses/MethodNotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /api/integrations/v1/materials/:
+    get:
+      operationId: listMaterials
+      summary: Attachment and video status by lesson, filtered by lesson date and update time
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/OlympiadId'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/UpdatedSince'
+      responses:
+        '200':
+          description: A page of results
+          content:
+            application/json:
+              example:
+                count: 1
+                next: null
+                previous: null
+                results:
+                  - session_id: 303
+                    course_id: 101
+                    olympiad_id: 7
+                    video_status: "editing"
+                    lecture_note_status: "attached"
+                    practice_status: "pending"
+                    updated_at: "2027-01-05T13:00:00+03:30"
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    required: [results]
+                    properties:
+                      results: {type: array, items: {$ref: '#/components/schemas/Material'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '405': {$ref: '#/components/responses/MethodNotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /api/integrations/v1/important-files/:
+    get:
+      operationId: listImportantFiles
+      summary: Course files and attachment presence
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/OlympiadId'
+        - $ref: '#/components/parameters/UpdatedSince'
+      responses:
+        '200':
+          description: A page of results
+          content:
+            application/json:
+              example:
+                count: 1
+                next: null
+                previous: null
+                results:
+                  - id: 409
+                    course_id: 101
+                    olympiad_id: 7
+                    number: 1
+                    title: "Example handout"
+                    has_file: true
+                    updated_at: "2027-01-05T13:00:00+03:30"
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    required: [results]
+                    properties:
+                      results: {type: array, items: {$ref: '#/components/schemas/ImportantFile'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '405': {$ref: '#/components/responses/MethodNotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 1, default: 1}
+    PageSize:
+      name: page_size
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 200, default: 100}
+    CourseId:
+      name: course_id
+      in: query
+      schema: {type: integer, minimum: 1}
+    OlympiadId:
+      name: olympiad_id
+      in: query
+      description: Pass none for general records or omit this filter to include all subjects.
+      schema:
+        oneOf:
+          - {type: integer, minimum: 1}
+          - {type: string, enum: ['none']}
+    CalendarFrom:
+      name: from
+      in: query
+      required: true
+      description: Inclusive effective date in Asia/Tehran. Request 1–42 days.
+      example: '2027-01-02'
+      schema: {type: string, format: date}
+    CalendarTo:
+      name: to
+      in: query
+      required: true
+      description: Exclusive effective date in Asia/Tehran.
+      example: '2027-01-09'
+      schema: {type: string, format: date}
+    From:
+      name: from
+      in: query
+      description: Inclusive lesson date.
+      schema: {type: string, format: date}
+    To:
+      name: to
+      in: query
+      description: Exclusive lesson date.
+      schema: {type: string, format: date}
+    UpdatedSince:
+      name: updated_since
+      in: query
+      description: Include records updated at or after this instant. Include seconds, up to six fractional digits, and Z or an explicit UTC offset. Encode a plus sign as %2B.
+      example: '2027-01-02T10:00:00Z'
+      schema: {type: string, format: date-time}
+  responses:
+    BadRequest: {description: Invalid query parameters.}
+    Unauthorized: {description: Missing or invalid bearer token.}
+    Forbidden: {description: Check HTTPS and access policy.}
+    NotFound: {description: Page unavailable or integration disabled.}
+    MethodNotAllowed: {description: Method unavailable for this read-only endpoint.}
+    Throttled:
+      description: Too many requests. Pause all feeds and wait for Retry-After or 60 seconds if absent.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying when supplied.
+          schema: {type: integer, minimum: 0}
+  schemas:
+    Page:
+      type: object
+      required: [count, next, previous]
+      properties:
+        count: {type: integer, minimum: 0}
+        next: {type: string, format: uri, nullable: true}
+        previous: {type: string, format: uri, nullable: true}
+    Course:
+      type: object
+      required: [id, name, semester, support_course_id]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        semester: {type: integer}
+        support_course_id: {type: integer, nullable: true}
+    Olympiad:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+    Teacher:
+      type: object
+      required: [id, name, is_active, olympiad_ids, course_ids]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        is_active: {type: boolean}
+        olympiad_ids: {type: array, items: {type: integer}}
+        course_ids: {type: array, items: {type: integer}}
+    Student:
+      type: object
+      required: [id, is_active]
+      properties:
+        id: {type: string}
+        is_active: {type: boolean}
+    Scope:
+      type: object
+      description: Match both IDs exactly. A null olympiad identifies general records only.
+      required: [course_id, olympiad_id]
+      properties:
+        course_id: {type: integer}
+        olympiad_id: {type: integer, nullable: true}
+    Enrollment:
+      type: object
+      description: Combine the scopes for each student as sets. Inactive accounts have empty scopes.
+      required: [id, student_id, course_id, olympiad_id, is_active, calendar_scopes, material_scopes]
+      properties:
+        id: {type: string}
+        student_id: {type: string}
+        course_id: {type: integer}
+        olympiad_id: {type: integer, nullable: true}
+        is_active: {type: boolean, description: Student account status.}
+        calendar_scopes: {type: array, items: {$ref: '#/components/schemas/Scope'}}
+        material_scopes: {type: array, items: {$ref: '#/components/schemas/Scope'}}
+    Occurrence:
+      type: object
+      description: A move preserves the occurrence ID. A series split can replace future IDs.
+      required: [id, series_id, original_date, date, starts_at, ends_at, course_id, olympiad_id, teacher_id, topic, periods, schedule_status]
+      properties:
+        id: {type: string}
+        series_id: {type: integer}
+        original_date: {type: string, format: date}
+        date: {type: string, format: date, description: Effective class date.}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        course_id: {type: integer, nullable: true}
+        olympiad_id: {type: integer, nullable: true}
+        teacher_id: {type: string}
+        topic: {type: string}
+        periods: {type: integer}
+        schedule_status: {type: string, enum: [scheduled, moved, cancelled]}
+    Session:
+      type: object
+      required: [id, course_id, olympiad_id, teacher_id, number, title, section, topic, date, updated_at]
+      properties:
+        id: {type: integer}
+        course_id: {type: integer}
+        olympiad_id: {type: integer, nullable: true}
+        teacher_id: {type: string}
+        number: {type: integer}
+        title: {type: string}
+        section: {type: string}
+        topic: {type: string}
+        date: {type: string, format: date}
+        updated_at: {type: string, format: date-time}
+    AttachmentStatus:
+      type: string
+      enum: [attached, unavailable, pending]
+      description: Status from the lesson record without checking storage availability.
+    Material:
+      type: object
+      required: [session_id, course_id, olympiad_id, video_status, lecture_note_status, practice_status, updated_at]
+      properties:
+        session_id: {type: integer}
+        course_id: {type: integer}
+        olympiad_id: {type: integer, nullable: true}
+        video_status: {type: string, enum: [editing, uploaded]}
+        lecture_note_status: {$ref: '#/components/schemas/AttachmentStatus'}
+        practice_status: {$ref: '#/components/schemas/AttachmentStatus'}
+        updated_at: {type: string, format: date-time, description: Parent lesson update time.}
+    ImportantFile:
+      type: object
+      required: [id, course_id, olympiad_id, number, title, has_file, updated_at]
+      properties:
+        id: {type: integer}
+        course_id: {type: integer}
+        olympiad_id: {type: integer, nullable: true}
+        number: {type: integer}
+        title: {type: string}
+        has_file: {type: boolean}
+        updated_at: {type: string, format: date-time}

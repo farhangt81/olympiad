@@ -1,0 +1,702 @@
+{
+  "info": {
+    "name": "Talayiha Education API v1 | Production",
+    "description": "Live school data. Create a Postman Local Vault secret named education_token with the raw token. Restrict its allowed domain to talayiha.school. Keep TLS verification on and redirects off. Each request fetches five rows at most by default. Allow at least 1,100 ms between requests. The calendar uses today in Tehran and the six following days. Override both calendar_from and calendar_to using local environment values in YYYY-MM-DD format. The end is exclusive. All nine endpoints share a limit of 60 authenticated requests per minute. The proxy also allows 60 GETs per minute per source IP, including failed authentication, with a burst allowance of 14 extra requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{vault:education_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+          "if (pm.response.code === 200) {",
+          "  pm.test('JSON content type', () => {",
+          "    const value = pm.response.headers.get('Content-Type') || '';",
+          "    pm.expect(/^application\\/json(?:\\s*;|$)/i.test(value)).to.equal(true);",
+          "  });",
+          "  pm.test('No shared cache storage', () => {",
+          "    const cache = (pm.response.headers.get('Cache-Control') || '').toLowerCase().split(',').map(d => d.trim());",
+          "    pm.expect(cache.includes('no-store') && cache.includes('private')).to.equal(true);",
+          "    pm.expect(!/^\\s*HIT\\b/i.test(pm.response.headers.get('X-Cache') || '')).to.equal(true);",
+          "  });",
+          "  pm.test('Paginated results and trusted links', () => {",
+          "    const page = pm.response.json();",
+          "    pm.expect(Array.isArray(page.results)).to.equal(true);",
+          "    pm.expect(Number.isSafeInteger(page.count) && page.count >= page.results.length && page.results.length <= 200).to.equal(true);",
+          "    const path = pm.request.url.toString().split('?')[0];",
+          "    for (const link of [page.next, page.previous]) {",
+          "      pm.expect(link === null || (typeof link === 'string' && (link === path || link.startsWith(path + '?')))).to.equal(true);",
+          "    }",
+          "  });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Courses",
+      "protocolProfileBehavior": {
+        "followRedirects": false,
+        "followAuthorizationHeader": false,
+        "disableCookies": true
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const target = pm.request.url.toString().split('?')[0];",
+              "if (pm.request.method !== 'GET' || target !== 'https://talayiha.school/api/integrations/v1/courses/') {",
+              "  console.error('Stopped. Restore the original GET request and production URL.');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  pm.test('Course response fields', () => {",
+              "    const required = [\"id\", \"name\", \"semester\", \"support_course_id\"];",
+              "    const rows = pm.response.json().results;",
+              "    pm.expect(Array.isArray(rows) && rows.every(item => item && required.every(key => Object.prototype.hasOwnProperty.call(item, key)))).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "description": "Courses and semester-specific support links.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "https://talayiha.school/api/integrations/v1/courses/?page_size=5",
+          "protocol": "https",
+          "host": [
+            "talayiha",
+            "school"
+          ],
+          "path": [
+            "api",
+            "integrations",
+            "v1",
+            "courses",
+            ""
+          ],
+          "query": [
+            {
+              "key": "page_size",
+              "value": "5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Olympiads",
+      "protocolProfileBehavior": {
+        "followRedirects": false,
+        "followAuthorizationHeader": false,
+        "disableCookies": true
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const target = pm.request.url.toString().split('?')[0];",
+              "if (pm.request.method !== 'GET' || target !== 'https://talayiha.school/api/integrations/v1/olympiads/') {",
+              "  console.error('Stopped. Restore the original GET request and production URL.');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  pm.test('Olympiad response fields', () => {",
+              "    const required = [\"id\", \"name\"];",
+              "    const rows = pm.response.json().results;",
+              "    pm.expect(Array.isArray(rows) && rows.every(item => item && required.every(key => Object.prototype.hasOwnProperty.call(item, key)))).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "description": "Olympiad subjects.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "https://talayiha.school/api/integrations/v1/olympiads/?page_size=5",
+          "protocol": "https",
+          "host": [
+            "talayiha",
+            "school"
+          ],
+          "path": [
+            "api",
+            "integrations",
+            "v1",
+            "olympiads",
+            ""
+          ],
+          "query": [
+            {
+              "key": "page_size",
+              "value": "5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Teachers",
+      "protocolProfileBehavior": {
+        "followRedirects": false,
+        "followAuthorizationHeader": false,
+        "disableCookies": true
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const target = pm.request.url.toString().split('?')[0];",
+              "if (pm.request.method !== 'GET' || target !== 'https://talayiha.school/api/integrations/v1/teachers/') {",
+              "  console.error('Stopped. Restore the original GET request and production URL.');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  pm.test('Teacher response fields', () => {",
+              "    const required = [\"id\", \"name\", \"is_active\", \"olympiad_ids\", \"course_ids\"];",
+              "    const rows = pm.response.json().results;",
+              "    pm.expect(Array.isArray(rows) && rows.every(item => item && required.every(key => Object.prototype.hasOwnProperty.call(item, key)))).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "description": "Teacher accounts and recorded assignments, including historical and substitute assignments.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "https://talayiha.school/api/integrations/v1/teachers/?page_size=5",
+          "protocol": "https",
+          "host": [
+            "talayiha",
+            "school"
+          ],
+          "path": [
+            "api",
+            "integrations",
+            "v1",
+            "teachers",
+            ""
+          ],
+          "query": [
+            {
+              "key": "page_size",
+              "value": "5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Students",
+      "protocolProfileBehavior": {
+        "followRedirects": false,
+        "followAuthorizationHeader": false,
+        "disableCookies": true
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const target = pm.request.url.toString().split('?')[0];",
+              "if (pm.request.method !== 'GET' || target !== 'https://talayiha.school/api/integrations/v1/students/') {",
+              "  console.error('Stopped. Restore the original GET request and production URL.');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  pm.test('Student response fields', () => {",
+              "    const required = [\"id\", \"is_active\"];",
+              "    const rows = pm.response.json().results;",
+              "    pm.expect(Array.isArray(rows) && rows.every(item => item && required.every(key => Object.prototype.hasOwnProperty.call(item, key)) && Object.keys(item).length === 2 && typeof item.id === \"string\" && typeof item.is_active === \"boolean\")).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "description": "Pseudonymous student accounts with at least one enrollment.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "https://talayiha.school/api/integrations/v1/students/?page_size=5",
+          "protocol": "https",
+          "host": [
+            "talayiha",
+            "school"
+          ],
+          "path": [
+            "api",
+            "integrations",
+            "v1",
+            "students",
+            ""
+          ],
+          "query": [
+            {
+              "key": "page_size",
+              "value": "5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Enrollments",
+      "protocolProfileBehavior": {
+        "followRedirects": false,
+        "followAuthorizationHeader": false,
+        "disableCookies": true
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const target = pm.request.url.toString().split('?')[0];",
+              "if (pm.request.method !== 'GET' || target !== 'https://talayiha.school/api/integrations/v1/enrollments/') {",
+              "  console.error('Stopped. Restore the original GET request and production URL.');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  pm.test('Enrollment response fields', () => {",
+              "    const required = [\"id\", \"student_id\", \"course_id\", \"olympiad_id\", \"is_active\", \"calendar_scopes\", \"material_scopes\"];",
+              "    const rows = pm.response.json().results;",
+              "    pm.expect(Array.isArray(rows) && rows.every(item => item && required.every(key => Object.prototype.hasOwnProperty.call(item, key)))).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "description": "Distinct memberships and access scopes for each student. Filters include course_id, olympiad_id.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "https://talayiha.school/api/integrations/v1/enrollments/?page_size=5",
+          "protocol": "https",
+          "host": [
+            "talayiha",
+            "school"
+          ],
+          "path": [
+            "api",
+            "integrations",
+            "v1",
+            "enrollments",
+            ""
+          ],
+          "query": [
+            {
+              "key": "page_size",
+              "value": "5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Calendar",
+      "protocolProfileBehavior": {
+        "followRedirects": false,
+        "followAuthorizationHeader": false,
+        "disableCookies": true
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const target = pm.request.url.toString().split('?')[0];",
+              "if (pm.request.method !== 'GET' || target !== 'https://talayiha.school/api/integrations/v1/calendar/') {",
+              "  console.error('Stopped. Restore the original GET request and production URL.');",
+              "  pm.execution.skipRequest();",
+              "}",
+              "",
+              "const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tehran', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date());",
+              "const part = name => Number(parts.find(p => p.type === name).value);",
+              "const day = delta => new Date(Date.UTC(part('year'), part('month') - 1, part('day') + delta)).toISOString().slice(0, 10);",
+              "const start = pm.environment.get('calendar_from') || day(0);",
+              "const end = pm.environment.get('calendar_to') || day(7);",
+              "const validDate = s => /^\\d{4}-\\d{2}-\\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;",
+              "const days = (Date.parse(end) - Date.parse(start)) / 86400000;",
+              "if (!validDate(start) || !validDate(end) || days < 1 || days > 42) {",
+              "  console.error('Use calendar_from and calendar_to in YYYY-MM-DD format, one to 42 days apart.');",
+              "  pm.execution.skipRequest();",
+              "}",
+              "pm.variables.set('edu_from', start);",
+              "pm.variables.set('edu_to', end);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  pm.test('Occurrence response fields', () => {",
+              "    const required = [\"id\", \"series_id\", \"original_date\", \"date\", \"starts_at\", \"ends_at\", \"course_id\", \"olympiad_id\", \"teacher_id\", \"topic\", \"periods\", \"schedule_status\"];",
+              "    const rows = pm.response.json().results;",
+              "    pm.expect(Array.isArray(rows) && rows.every(item => item && required.every(key => Object.prototype.hasOwnProperty.call(item, key)))).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "description": "Class occurrences by effective date, including cancellations and moves. Filters include course_id, olympiad_id, from, to. Both dates are required. The end date is exclusive.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "https://talayiha.school/api/integrations/v1/calendar/?from={{edu_from}}&to={{edu_to}}&page_size=5",
+          "protocol": "https",
+          "host": [
+            "talayiha",
+            "school"
+          ],
+          "path": [
+            "api",
+            "integrations",
+            "v1",
+            "calendar",
+            ""
+          ],
+          "query": [
+            {
+              "key": "from",
+              "value": "{{edu_from}}"
+            },
+            {
+              "key": "to",
+              "value": "{{edu_to}}"
+            },
+            {
+              "key": "page_size",
+              "value": "5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Sessions",
+      "protocolProfileBehavior": {
+        "followRedirects": false,
+        "followAuthorizationHeader": false,
+        "disableCookies": true
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const target = pm.request.url.toString().split('?')[0];",
+              "if (pm.request.method !== 'GET' || target !== 'https://talayiha.school/api/integrations/v1/sessions/') {",
+              "  console.error('Stopped. Restore the original GET request and production URL.');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  pm.test('Session response fields', () => {",
+              "    const required = [\"id\", \"course_id\", \"olympiad_id\", \"teacher_id\", \"number\", \"title\", \"section\", \"topic\", \"date\", \"updated_at\"];",
+              "    const rows = pm.response.json().results;",
+              "    pm.expect(Array.isArray(rows) && rows.every(item => item && required.every(key => Object.prototype.hasOwnProperty.call(item, key)))).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "description": "Numbered lesson records independent of calendar occurrences. Filters include course_id, olympiad_id, from, to, updated_since.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "https://talayiha.school/api/integrations/v1/sessions/?page_size=5",
+          "protocol": "https",
+          "host": [
+            "talayiha",
+            "school"
+          ],
+          "path": [
+            "api",
+            "integrations",
+            "v1",
+            "sessions",
+            ""
+          ],
+          "query": [
+            {
+              "key": "page_size",
+              "value": "5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Materials",
+      "protocolProfileBehavior": {
+        "followRedirects": false,
+        "followAuthorizationHeader": false,
+        "disableCookies": true
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const target = pm.request.url.toString().split('?')[0];",
+              "if (pm.request.method !== 'GET' || target !== 'https://talayiha.school/api/integrations/v1/materials/') {",
+              "  console.error('Stopped. Restore the original GET request and production URL.');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  pm.test('Material response fields', () => {",
+              "    const required = [\"session_id\", \"course_id\", \"olympiad_id\", \"video_status\", \"lecture_note_status\", \"practice_status\", \"updated_at\"];",
+              "    const rows = pm.response.json().results;",
+              "    pm.expect(Array.isArray(rows) && rows.every(item => item && required.every(key => Object.prototype.hasOwnProperty.call(item, key)))).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "description": "Attachment and video status by lesson, filtered by lesson date and update time. Filters include course_id, olympiad_id, from, to, updated_since.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "https://talayiha.school/api/integrations/v1/materials/?page_size=5",
+          "protocol": "https",
+          "host": [
+            "talayiha",
+            "school"
+          ],
+          "path": [
+            "api",
+            "integrations",
+            "v1",
+            "materials",
+            ""
+          ],
+          "query": [
+            {
+              "key": "page_size",
+              "value": "5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Important files",
+      "protocolProfileBehavior": {
+        "followRedirects": false,
+        "followAuthorizationHeader": false,
+        "disableCookies": true
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const target = pm.request.url.toString().split('?')[0];",
+              "if (pm.request.method !== 'GET' || target !== 'https://talayiha.school/api/integrations/v1/important-files/') {",
+              "  console.error('Stopped. Restore the original GET request and production URL.');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  pm.test('ImportantFile response fields', () => {",
+              "    const required = [\"id\", \"course_id\", \"olympiad_id\", \"number\", \"title\", \"has_file\", \"updated_at\"];",
+              "    const rows = pm.response.json().results;",
+              "    pm.expect(Array.isArray(rows) && rows.every(item => item && required.every(key => Object.prototype.hasOwnProperty.call(item, key)))).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "description": "Course files and attachment presence. Filters include course_id, olympiad_id, updated_since.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "https://talayiha.school/api/integrations/v1/important-files/?page_size=5",
+          "protocol": "https",
+          "host": [
+            "talayiha",
+            "school"
+          ],
+          "path": [
+            "api",
+            "integrations",
+            "v1",
+            "important-files",
+            ""
+          ],
+          "query": [
+            {
+              "key": "page_size",
+              "value": "5"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
