@@ -16,10 +16,14 @@
         {% if user.is_staff %}
         <a class="header-btn" href="{% url 'admin:index' %}">مدیریت سامانه</a>
         {% endif %}
-        {% if not user.teacher.exists %}
+        {% with is_teacher=user.teacher.exists %}
+        {% if not is_teacher %}
         <a class="header-btn" href="{% url 'student_calendar' %}">برنامه کلاسی</a>
+        {% endif %}
+        {% if user.is_staff or not is_teacher %}
         <a class="header-btn" href="{% url 'sessions' %}">کلاس‌ها</a>
         {% endif %}
+        {% endwith %}
         {% comment %} {% if user %} {% endcomment %}                
         <form action="{% url 'logout' %}" method="post">
             {% csrf_token %}

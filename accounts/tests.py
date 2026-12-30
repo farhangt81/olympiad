@@ -73,6 +73,8 @@ class PortalBaselineTests(TestCase):
         self.assertContains(response, "Public announcement")
         self.assertNotContains(response, "Student course announcement")
         self.assertContains(response, f'href="{reverse("admin:index")}"')
+        self.assertContains(response, f'href="{reverse("sessions")}"')
+        self.assertContains(self.client.get(reverse("sessions")), "Support worksheet")
 
     def test_staff_can_view_courses_with_view_permission(self):
         self.client.force_login(self.staff)

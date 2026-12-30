@@ -13,14 +13,16 @@ def workspace_navigation(user):
     links = []
     if user.teacher.exists():
         links.append(("teacher_notice", "اطلاعیه‌های اساتید"))
-    if user.profile.exists():
+    enrolled = user.profile.exists()
+    if enrolled:
         links.extend([
             ("notice", "اطلاعیه‌های دانش‌پژوهان"),
             ("student_calendar", "برنامهٔ کلاسی"),
-            ("sessions", "جلسات و منابع آموزشی"),
         ])
     elif user.is_staff:
         links.append(("notice", "اطلاعیه‌ها"))
+    if enrolled or user.is_staff:
+        links.append(("sessions", "جلسات و منابع آموزشی"))
     if user.is_staff:
         if settings.REACT_PORTAL_ENABLED:
             for model, route, label in [(Course, "staff_courses", "مدیریت کلاس‌ها"),

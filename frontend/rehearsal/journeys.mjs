@@ -99,7 +99,8 @@ async function checkStaffCalendarViews(page) {
 async function checkWorkspace(page, role, enabled, master) {
   const destinations = {
     dual: ["/notice/teacher_list/", "/notice/list/", "/notice/calendar/", "/academic/sessions/"],
-    staff: ["/notice/list/", ...pages.filter(([, r]) => r === "staff").map(([, , path]) => path.split("?")[0]), "/admin/"],
+    staff: ["/notice/list/", "/academic/sessions/",
+      ...pages.filter(([, r]) => r === "staff").map(([, , path]) => path.split("?")[0]), "/admin/"],
   };
   if (!master) {
     await open(page, "/", role === "staff" ? "/notice/list/" : "/notice/teacher_list/");
@@ -128,6 +129,11 @@ export async function checkStage({ tabs, width, failures }, password, disabled, 
       if (react(flag)) await page.locator("#root h1").waitFor();
       if (flag === "COURSE_MATERIALS") {
         await page.locator(react(flag) ? "summary" : ".course-header").filter({ hasText: "Rehearsal course" }).click();
+        const staff = tabs.staff;
+        await open(staff, path);
+        await staff.locator(react(flag) ? "summary" : ".course-header").filter({ hasText: "Rehearsal course" }).click();
+        await staff.getByText(record, { exact: false }).first().waitFor();
+        await staff.getByText("Rehearsal session", { exact: false }).first().waitFor();
       }
       await page.getByText(record, { exact: false }).first().waitFor();
       if (flag === "STAFF_COURSES" && react(flag) && !disabled.size) {

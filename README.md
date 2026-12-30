@@ -120,7 +120,7 @@ Keep using the staff page URLs in this table for bookmarks and portal navigation
 
 With only the login switch off, Django serves the classic sign-in form at the usual URL and honors the same validated `next` destination. With only the workspace switch off, `/` serves a Django menu with the same role- and permission-based destinations as the React workspace. Each destination follows its own switch. With the whole portal off, `/` uses the original role-based landing redirects.
 
-The notice feeds keep the same 20-item pages (for example `?page=2`) and audience rules in both views. Course materials use the same enrolled-course and support-course lookup. `DJANGO_REACT_PORTAL=False` takes precedence over every individual flag. The classic login is also available at `/account/classic/login/`.
+The notice feeds keep the same 20-item pages (for example `?page=2`) and audience rules in both views. In both materials views, staff can read every class with sessions or important files, regardless of student enrollment. Editing still requires model permissions. Other accounts see only their enrolled courses and eligible support courses. `DJANGO_REACT_PORTAL=False` takes precedence over every individual flag. The classic login is also available at `/account/classic/login/`.
 
 ### Rehearse all workflow switches
 

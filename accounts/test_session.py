@@ -42,7 +42,7 @@ class SessionTests(TestCase):
         self.assertEqual(destinations(), [reverse("notice")])
         self.user.is_staff = True
         self.user.save(update_fields=["is_staff"])
-        self.assertEqual(destinations(), [reverse("notice"), reverse("admin:index")])
+        self.assertEqual(destinations(), [reverse("notice"), reverse("sessions"), reverse("admin:index")])
         self.assertRedirects(self.client.get(reverse("classic_home")), reverse("classic_notice"))
         self.user.is_staff = False
         self.user.save(update_fields=["is_staff"])

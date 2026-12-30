@@ -11,15 +11,23 @@ def missing_local_file(field):
                 and not field.storage.exists(field.name))
 
 
-def material_groups(user):
+def _visible_materials(user):
+    # Staff can read every class's materials. Editing uses separate model permissions.
+    if user.is_staff:
+        return Q()
+
     enrollments = Profile.objects.filter(user=user).filter(
         Q(course_id=OuterRef("course_id"))
         | Q(course__support_course_id=OuterRef("course_id"), course__semester=OuterRef("course__semester"))
     )
-    visible = (
+    return (
         (Q(olympiad__isnull=True) & Exists(enrollments))
         | Exists(enrollments.filter(olympiad_id=OuterRef("olympiad_id")))
     )
+
+
+def material_groups(user):
+    visible = _visible_materials(user)
     groups = {}
     files = ImportantFile.objects.filter(visible).select_related("course", "olympiad").order_by("number_of_file", "pk")
     sessions = Session.objects.filter(visible).select_related("course", "olympiad", "teacher").order_by("number_of_session", "pk")
